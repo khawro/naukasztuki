@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nauka sztuki — quiz o 100 najsłynniejszych obrazach</title>
+  <meta name="description" content="Quiz do nauki historii malarstwa: rozpoznaj autora lub styl 100 najbardziej ikonicznych obrazów świata.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖼️</text></svg>">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">🖼️</span>
+      <div>
+        <p class="brand-name">Nauka sztuki</p>
+        <p class="brand-sub"><span id="total-count">100</span> ikonicznych obrazów</p>
+      </div>
+    </div>
+    <button type="button" id="btn-home" class="btn ghost" hidden>Menu</button>
+  </header>
+
+  <main>
+    <!-- ================= EKRAN STARTOWY ================= -->
+    <section id="screen-start" class="screen">
+      <h1>Poznaj arcydzieła malarstwa</h1>
+      <p class="lead">
+        Sto najsłynniejszych obrazów w historii — od Giotta po Lichtensteina.
+        Wybierz tryb nauki, obejrzyj dzieło i wskaż właściwą odpowiedź spośród czterech.
+      </p>
+
+      <h2 class="section-title">Tryb nauki</h2>
+      <div class="modes">
+        <button type="button" class="mode-card" data-mode="artist" aria-pressed="false">
+          <span class="mode-icon">🎨</span>
+          <span class="mode-name">Wybór autora</span>
+          <span class="mode-desc">Zobacz obraz i rozpoznaj, kto go namalował.</span>
+        </button>
+        <button type="button" class="mode-card" data-mode="style" aria-pressed="false">
+          <span class="mode-icon">🏛️</span>
+          <span class="mode-name">Wybór stylu</span>
+          <span class="mode-desc">Przyporządkuj dzieło do kierunku w sztuce.</span>
+        </button>
+      </div>
+
+      <h2 class="section-title">Liczba pytań</h2>
+      <div class="sizes">
+        <button type="button" class="chip" data-size="10" aria-pressed="false">10</button>
+        <button type="button" class="chip" data-size="20" aria-pressed="false">20</button>
+        <button type="button" class="chip" data-size="50" aria-pressed="false">50</button>
+        <button type="button" class="chip" data-size="100" aria-pressed="false">100</button>
+      </div>
+
+      <button type="button" id="btn-start" class="btn primary big" disabled>Zaczynamy</button>
+      <p class="hint">Podpowiedź: odpowiadasz też klawiszami <kbd>A</kbd>–<kbd>D</kbd> lub <kbd>1</kbd>–<kbd>4</kbd>.</p>
+
+      <div id="best-info" class="best" hidden></div>
+    </section>
+
+    <!-- ================= EKRAN QUIZU ================= -->
+    <section id="screen-quiz" class="screen" hidden>
+      <div class="quizbar">
+        <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+        <div class="quizmeta">
+          <span id="q-counter">Pytanie 1 / 20</span>
+          <span id="q-score">Punkty: 0</span>
+          <span id="q-streak">Seria: 0</span>
+        </div>
+      </div>
+
+      <figure id="art-figure" class="art-figure loading">
+        <div class="frame">
+          <img id="art-image" alt="" hidden>
+          <div class="skeleton" aria-hidden="true"><span></span></div>
+          <div id="art-noimage" class="noimage" hidden></div>
+        </div>
+      </figure>
+
+      <h2 id="question-text" class="question">Kto jest autorem tego obrazu?</h2>
+      <div id="options" class="options"></div>
+      <div id="feedback" class="feedback" hidden></div>
+    </section>
+
+    <!-- ================= EKRAN WYNIKU ================= -->
+    <section id="screen-result" class="screen" hidden>
+      <h2 class="result-heading">Koniec rundy</h2>
+      <p id="result-score" class="result-score">0 / 0</p>
+      <p id="result-percent" class="result-percent">0%</p>
+      <p id="result-comment" class="result-comment"></p>
+      <p id="result-extra" class="result-extra"></p>
+
+      <div class="result-actions">
+        <button type="button" id="btn-again" class="btn primary">Jeszcze raz</button>
+        <button type="button" id="btn-mistakes" class="btn" hidden>Powtórz błędy</button>
+        <button type="button" id="btn-menu" class="btn ghost">Zmień tryb</button>
+      </div>
+
+      <div id="result-review" class="review"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Reprodukcje pochodzą z Wikipedii i są pobierane przy pierwszym wyświetleniu obrazu.</p>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/images.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
