@@ -1,0 +1,7 @@
+# aplikacja na telefon: rzeczy odtwarzalne jedna komenda
+app/node_modules/
+app/.expo/
+app/dist/
+app/ios/
+app/android/
+app/gra.js
