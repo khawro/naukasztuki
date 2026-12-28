@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Osiedle '95</title>
-<meta name="description" content="Ośmiobitowa platformówka z blokowiska: zdąż do domu przed dobranocką.">
+<meta name="description" content="Ośmiobitowa platformówka z blokowiska: zdąż na dobranockę i przed pierwszą gwiazdką.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#130a24">
 <meta name="mobile-web-app-capable" content="yes">
@@ -61,7 +61,7 @@
 <script src="js/game.js"></script>
 <script>
   Game.boot();
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol === "https:") Game.offline("sw.js");
 </script>
 </body>
 </html>

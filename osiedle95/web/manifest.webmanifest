@@ -1,7 +1,7 @@
 {
   "name": "Osiedle '95",
   "short_name": "Osiedle '95",
-  "description": "Ośmiobitowa platformówka z blokowiska: zdąż do domu przed dobranocką.",
+  "description": "Ośmiobitowa platformówka z blokowiska: zdąż na dobranockę i przed pierwszą gwiazdką.",
   "lang": "pl",
   "id": "osiedle95",
   "start_url": "./index.html",

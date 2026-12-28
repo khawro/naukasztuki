@@ -13,6 +13,7 @@ const Game = (() => {
   let lv = null;
   let w = null;
   let scene = null;          // rezyseria wstepu i finalu tej planszy
+  let stale = false;         // w tle czeka juz nowsza wersja gry
   let mode = "title";        // title | select | intro | play | win | report | timeout
   let t = 0;                 // klatki od wejscia w ekran
   let freeze = 0;            // zatrzymanie obrazu po mocnym trafieniu
@@ -98,6 +99,7 @@ const Game = (() => {
   }
 
   function toTitle() {
+    if (stale) return location.reload();
     newWorld();
     View.time = 1;
     View.snap(w);
@@ -661,8 +663,20 @@ const Game = (() => {
     requestAnimationFrame(loop);
   }
 
+  /**
+   * Gra bez internetu i aktualizacje. Nowa wersja pobiera sie w tle, a my
+   * przechodzimy na nia na ekranie tytulowym, nigdy w trakcie biegu.
+   */
+  function offline(url) {
+    const sw = navigator.serviceWorker;
+    // bez kontrolera to pierwsza instalacja: gra juz jest najnowsza
+    if (sw.controller) sw.addEventListener("controllerchange", () => { stale = true; if (mode === "title") toTitle(); });
+    sw.register(url).catch(() => {});
+  }
+
   return {
     boot,
+    offline,
     // dla testow: podglad stanu, reczne krecenie petla i wejscie z nagrania
     test: { tick, render, restart, load, go, toTitle, toSelect, toIntro, pick, newWorld, get state() { return { w, lv, nr, mode, t, paused, result, sel }; } },
   };

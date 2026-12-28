@@ -33,6 +33,7 @@ const STREET = [at(70, G, 30, 60), at(80, G, 30, 60), at(90, G, 30, 60), at(94.6
 const BALCONIES = [at(67.6, G - 25, 18, 8), at(71.4, G - 68, 28, 6), at(77, G - 106, 28, 6), at(82.8, G - 142, 28, 6), at(88.4, G - 160, 26, 6), loot(0, 92.4, G - 188), at(94.6, G, 24, 60)];
 const POND = [at(102.8, G, 34, 24), at(109.3, G, 34, 24), at(115.4, G, 38, 24), at(119.5, G, 26, 24), at(125.4, G, 24, 50), at(133, G, 38, 24), at(139.6, G, 24, 40), at(145.4, G, 20, 60)];
 const STEAM = [at(159.8, G, 12, 60), at(163.4, G - 104, 30, 6)];
+const VHS = [at(168.6, 150, 18, 50), at(167.2, 108, 18, 14), at(163.6, 128, 30, 6), loot(1, 162, 106)];
 const RIDE = [at(179, 120, 14, 20), at(195, 180, 50, 90), at(212, 220, 60, 120)];
 const FINISH = [at(260, 336, 60, 120), at(289, G, 60, 80), DOOR2];
 
@@ -57,13 +58,13 @@ const ROUTES = {
   "zima-skarb-1": { nr: 1, from: 1, goals: BALCONIES },
   "zima-budka2-budka3": { nr: 1, from: 2, goals: POND },
   "zima-budka3-gora": { nr: 1, from: 3, goals: [...STEAM, at(168.6, 180, 16, 60), at(173.6, 120, 24, 8)] },
-  "zima-skarb-2": { nr: 1, from: 3, goals: [...STEAM, at(168.6, 140, 18, 60), at(163.6, 128, 30, 6), loot(1, 162, 106)] },
+  "zima-skarb-2": { nr: 1, from: 3, goals: [...STEAM, ...VHS] },
   "zima-sanki": { nr: 1, from: 4, goals: [...RIDE, at(236, 290, 60, 120), ...FINISH] },
   "zima-skarb-3": { nr: 1, from: 4, goals: [...RIDE, at(233, 190, 60, 8), loot(2, 243.4, 168), ...FINISH] },
   // sanki mozna ominac i zejsc z gorki na wlasnych nogach
   "zima-pieszo": { nr: 1, start: [184, 125], goals: [at(195, 172, 40, 60), at(210, 211, 40, 90), at(222, 250, 40, 60), at(232, 274, 40, 90), at(249, 312, 40, 60), at(259, 332, 40, 90), at(280, 367, 40, 60), DOOR2] },
   "zima-calosc": { nr: 1, from: 0, goals: [
-    ...MARKET, ...BALCONIES, ...POND, ...STEAM, at(168.6, 140, 18, 60), at(163.6, 128, 30, 6), loot(1, 162, 106), at(173.6, 120, 40, 60),
+    ...MARKET, ...BALCONIES, ...POND, ...STEAM, ...VHS, at(173.6, 120, 40, 60),
     ...RIDE, at(233, 190, 60, 8), loot(2, 243.4, 168), ...FINISH,
   ] },
   "skarb-3": { from: 2, goals: [at(167.5, G - 22, 18, 6), at(167.5, 200, 30, 20), at(164, 160, 30, 6), at(155.6, 160, 20, 60), loot(2, 151.4, 112)] },
