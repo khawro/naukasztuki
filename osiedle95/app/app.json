@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Osiedle '95",
+    "slug": "osiedle95",
+    "description": "Ośmiobitowa platformówka z blokowiska: zdąż do domu przed dobranocką.",
+    "version": "1.0.0",
+    "platforms": ["ios", "android"],
+    "orientation": "landscape",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#130a24",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.khawro.osiedle95",
+      "supportsTablet": true,
+      "requireFullScreen": true,
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "pl",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.khawro.osiedle95"
+    },
+    "plugins": [
+      ["expo-splash-screen", { "backgroundColor": "#130a24", "image": "./assets/splash.png", "imageWidth": 160 }],
+      ["expo-status-bar", { "hidden": true }]
+    ]
+  }
+}

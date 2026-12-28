@@ -556,9 +556,12 @@ const Game = (() => {
     Input.onTap = onTap;
     Input.onKey = onKey;
     Input.onGesture = () => Sound.unlock();
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) { pause(true, true); Sound.suspend(); Input.release(); } else Sound.resume();
-    });
+    // telefon, powiadomienie, zmiana karty: gra czeka w pauzie (pagehide wysyla
+    // tez natywna obudowa, gdy ktos wysunie centrum sterowania)
+    const sleep = () => { pause(true, true); Sound.suspend(); Input.release(); };
+    document.addEventListener("visibilitychange", () => (document.hidden ? sleep() : Sound.resume()));
+    window.addEventListener("pagehide", sleep);
+    window.addEventListener("pageshow", () => Sound.resume());
     toTitle();
     relayout();
     last = performance.now();

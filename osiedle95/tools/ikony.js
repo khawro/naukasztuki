@@ -76,6 +76,16 @@ function crc(buf) {
   return ~c >>> 0;
 }
 
+/** Ekran startowy aplikacji: Kuba na tle w kolorze gry. */
+function splash() {
+  const hero = Sprites.sheet["hero.win1"].bmp;
+  const S = 32;
+  const top = hero.d.findIndex(Boolean) / hero.w | 0; // puste wiersze nad glowa
+  const b = new Bmp(S, S, C.ink);
+  b.blit(hero, Math.round((S - hero.w) / 2), Math.round((S - hero.h - top) / 2));
+  return b;
+}
+
 const icon = art();
 const out = path.join(WEB, "icons");
 fs.mkdirSync(out, { recursive: true });
@@ -84,4 +94,5 @@ fs.mkdirSync(out, { recursive: true });
 const app = path.join(__dirname, "..", "app", "assets");
 fs.mkdirSync(app, { recursive: true });
 fs.writeFileSync(path.join(app, "icon.png"), png(icon, 1024));
+fs.writeFileSync(path.join(app, "splash.png"), png(splash(), 768));
 console.log("ikony gotowe");

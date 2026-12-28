@@ -1,0 +1,24 @@
+{
+  "name": "osiedle95",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "gra": "node ../tools/jeden-plik.js",
+    "postinstall": "npm run gra",
+    "start": "npm run gra && expo start",
+    "ios": "npm run gra && expo start --ios",
+    "android": "npm run gra && expo start --android"
+  },
+  "dependencies": {
+    "expo": "~58.1.5",
+    "expo-haptics": "~58.0.8",
+    "expo-keep-awake": "~58.0.4",
+    "expo-splash-screen": "~58.0.16",
+    "expo-status-bar": "~58.0.6",
+    "expo-system-ui": "~58.0.7",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-webview": "14.0.1"
+  }
+}

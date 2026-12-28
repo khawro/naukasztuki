@@ -65,7 +65,7 @@ gdzieś doskoczyć, zatrzyma się w tym miejscu i zwróci błąd.
 
 | Plik | Rola |
 | --- | --- |
-| `js/gfx.js` | paleta 48 kolorów i bitmapy indeksowane |
+| `js/gfx.js` | paleta 54 kolorów i bitmapy indeksowane |
 | `js/font.js`, `sprites.js`, `props.js` | font, postacie, rekwizyty osiedla |
 | `js/scenery.js` | niebo i trzy plany bloków w paralaksie |
 | `js/level.js` | plansza: kształt, przedmioty, malowanie |
