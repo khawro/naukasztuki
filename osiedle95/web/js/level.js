@@ -53,7 +53,7 @@ const Level = (() => {
       const x1 = parts[parts.length - 1][1];
       solid(x0 * T, G, (x1 - x0) * T, H - G + 80, "ground");
       parts.forEach(([a, b, type], i) => {
-        paint(() => Props.ground(b - a, 4, type, a + 3, i === 0 && a > 0, i === parts.length - 1 && b < W), a * T, G);
+        paint(() => Props.ground(b - a, 4, type, a + 3, i === 0 && a > 0, i === parts.length - 1 && b < W, a ? 2 : 20), a * T, G);
         for (let x = a; x < b; x++) {
           const roll = (x * 7919) % 11;
           if (type === "trawa" && roll < 6) front(() => Props.grassTuft(x), x + 0.2, G + 1);

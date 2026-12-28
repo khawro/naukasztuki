@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet } from "react-native";
+import { isRunningInExpoGo } from "expo";
 import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import * as SplashScreen from "expo-splash-screen";
@@ -12,7 +13,7 @@ import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 import gra from "./gra";
 
-SplashScreen.setOptions({ duration: 300, fade: true });
+if (!isRunningInExpoGo()) SplashScreen.setOptions({ duration: 300, fade: true });
 SplashScreen.preventAutoHideAsync();
 
 // Adres nie istnieje i nic z niego nie pobieramy: to tylko nazwa szuflady,

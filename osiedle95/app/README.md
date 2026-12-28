@@ -21,6 +21,8 @@ npx expo login    # to samo konto co w Expo Go
 npm start         # kod QR zeskanuj aparatem iPhone'a
 ```
 
+Gra jest taka sama, może tylko zabraknąć wibracji.
+
 ### Osobna aplikacja z ikoną
 
 Wymaga płatnego Apple Developer Program. Mac nie jest potrzebny, budują serwery

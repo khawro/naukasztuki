@@ -21,7 +21,7 @@ const Props = (() => {
   // ======================= KAFELKI TERENU ==================================
 
   /** Pas gruntu w px: gora wg typu, pod spodem ziemia z dodatkami. */
-  function ground(wTiles, depth, type, seed, edgeL, edgeR) {
+  function ground(wTiles, depth, type, seed, edgeL, edgeR, plain = 2) {
     const w = wTiles * 16;
     const h = depth * 16;
     const b = new Bmp(w, h, C.dirt);
@@ -38,11 +38,12 @@ const Props = (() => {
       b.rect(x, y, 2 + Math.floor(r() * 3), 2, c);
       if (r() < 0.3) b.rect(x + 1, y, 5, 5, C.ink2).rect(x, y + 1, 7, 3, C.ink2).rect(x + 1, y + 1, 5, 3, C.slabX).rect(x + 2, y + 1, 2, 1, C.slabD);
     }
-    // osiedlowa archeologia
+    // osiedlowa archeologia (pierwsze `plain` kratek zostaje puste)
     for (let t = 2; t < wTiles - 2; t++) {
       const roll = r();
       const x = t * 16 + 2;
       const y = 26 + Math.floor(r() * 12);
+      if (t < plain) continue;
       if (roll < 0.05) buriedTape(b, x, y);
       else if (roll < 0.1) buriedBone(b, x, y);
       else if (roll < 0.14) buriedBottle(b, x, y);

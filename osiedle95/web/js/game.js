@@ -72,6 +72,7 @@ const Game = (() => {
     result = null;
     freeze = 0;
     flash = 0;
+    hats = [];
     lv.ents.forEach((e, i) => { if (e.type === "mum") w.ents[i].away = false; });
   }
 
@@ -142,6 +143,7 @@ const Game = (() => {
     else if (mode === "win") tickWin();
     else if (mode === "timeout") stepWorld(IDLE);
     else if (mode === "report") tickReport();
+    stepHats();
     Fx.update();
   }
 
@@ -336,7 +338,7 @@ const Game = (() => {
         if (who) Fx.say("dres" + who.id, () => (who.alive && who.state !== "stun" ? { x: who.x, y: who.y - 44 } : null), DRES[who.id % DRES.length], 64);
         break;
       }
-      case "dresHit": snd("stomp", { combo: 1 }); Fx.hitStar(e.x, e.y); Fx.burst(e.x, e.y, 7, stompColors, 2); capFlies(e); hit(5, 3, "medium"); break;
+      case "dresHit": snd("stomp", { combo: 1 }); Fx.hitStar(e.x, e.y); Fx.burst(e.x, e.y, 7, stompColors, 2); hatFlies(e); hit(5, 3, "medium"); break;
       case "dresDown": snd("stomp", { combo: 3 }); snd("hit"); Fx.hitStar(e.x, e.y); Fx.burst(e.x, e.y, 10, stompColors, 2.4); hit(7, 4, "heavy"); break;
       case "grannyAlert": {
         const g = w.ents[e.id];
@@ -401,18 +403,16 @@ const Game = (() => {
   }
 
   /** Po pierwszym trafieniu dresowi spada czapka. */
-  function capFlies(e) {
-    const id = "czapka" + e.x;
-    caps.push({ id, x: e.x, y: e.y - 6, vx: e.dir * 1.3, vy: -3, t: 0 });
+  let hats = [];
+  function hatFlies(e) {
+    hats.push({ x: e.x, y: e.y - 6, vx: e.dir * 1.3, vy: -3, t: 0 });
   }
-  const caps = [];
-  function drawCaps(ctx, cx, cy) {
-    for (let i = caps.length - 1; i >= 0; i--) {
-      const c = caps[i];
-      if (!paused && freeze <= 0) { c.t++; c.vy += 0.18; c.x += c.vx; c.y += c.vy; }
-      if (c.t > 70) { caps.splice(i, 1); continue; }
-      View.sprite(ctx, "dres.czapka", c.x - cx, c.y - cy, (c.t >> 3) % 2 === 1);
-    }
+  function stepHats() {
+    hats = hats.filter((h) => ++h.t < 70);
+    hats.forEach((h) => { h.vy += 0.18; h.x += h.vx; h.y += h.vy; });
+  }
+  function drawHats(ctx, cx, cy) {
+    hats.forEach((h) => View.sprite(ctx, "dres.czapka", h.x - cx, h.y - cy, (h.t >> 3) % 2 === 1));
   }
 
   // ======================= MENU I GESTY ====================================
@@ -474,7 +474,7 @@ const Game = (() => {
     const frame = View.frame;
     const win = mode === "win";
     View.draw(ctx, w, {
-      overlay: (c, cx, cy) => { overlay(c, cx, cy); drawCaps(c, cx, cy); },
+      overlay: (c, cx, cy) => { overlay(c, cx, cy); drawHats(c, cx, cy); },
       hints: mode === "play" && !shout && !paused,
       hideHero: (win && heroGone) || mode === "report",
       pose: win ? winPose : null,
