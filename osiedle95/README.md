@@ -7,6 +7,8 @@ na dobranockę** — przez podwórko, garaże, budowę, bazar i dachy bloków.
 Jedna krótka, dopracowana plansza: ok. 40 sekund biegiem, kilka minut,
 jeśli szukasz wszystkiego.
 
+**Zagraj: [osiedle95.vercel.app](https://osiedle95.vercel.app)**
+
 ## Sterowanie
 
 | | Telefon | Klawiatura | Pad |
@@ -43,6 +45,9 @@ cd osiedle95/web && python3 -m http.server 8000
 
 Wystawiona po HTTPS gra działa jak aplikacja: w Safari **Udostępnij → Do ekranu
 początkowego**, potem pełny ekran, własna ikona i gra bez internetu.
+
+Strona stoi na Vercelu (projekt `osiedle95`, katalog `osiedle95/web`). Projekt
+nie jest podpięty do Gita, więc po zmianach w grze trzeba ją wystawić ponownie.
 
 ## Aplikacja na iPhone'a
 
