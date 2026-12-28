@@ -11,14 +11,14 @@ const { WEB } = require("./symulacja");
 
 function bundle() {
   let html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
-  html = html.replace(/<script src="([^"]+)"><\/script>\n?/g, (all, src) => {
+  html = html.replace(/<script src="([^"]+)"><\/script>\r?\n?/g, (all, src) => {
     const js = fs.readFileSync(path.join(WEB, src), "utf8").replace(/<\/script/gi, "<\\/script");
     return `<script>\n${js}</script>\n`;
   });
   // w jednym pliku nie ma czego instalowac ani zapisywac na zapas
   return html
-    .replace(/^<link [^>]*>\n/gm, "")
-    .replace(/^\s*if \("serviceWorker"[^\n]*\n/m, "");
+    .replace(/^<link [^>]*>\r?\n/gm, "")
+    .replace(/^[ \t]*if \("serviceWorker"[^\n]*\n/m, "");
 }
 
 module.exports = { bundle };

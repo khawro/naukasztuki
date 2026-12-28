@@ -11,23 +11,23 @@ sam przy `npm install` i `npm start`; ręcznie: `npm run gra`.
 
 | Co masz | Droga |
 | --- | --- |
-| płatny Apple Developer Program | [TestFlight](#testflight), jedno polecenie |
+| płatny Apple Developer Program | [TestFlight](#testflight), Mac niepotrzebny |
 | Maca z Xcode i kabel | [prosto na telefon](#mac-z-xcode), wystarczy zwykłe Apple ID |
 | komputer w tej samej sieci Wi-Fi | [Expo Go](#expo-go) |
 | sam telefon | strona [osiedle95.vercel.app](https://osiedle95.vercel.app) dodana do ekranu początkowego |
 
 ### TestFlight
 
-Mac nie jest potrzebny, budują serwery Expo. Na dowolnym komputerze z aktualnym
-Node.js (LTS):
+Budują serwery Expo, więc wystarczy dowolny komputer z aktualnym Node.js (LTS):
 
 ```bash
 cd osiedle95/app
 npm install
-npx testflight
+npx eas-cli@latest login      # otwiera przeglądarkę
+npx eas-cli@latest build --platform ios --auto-submit
 ```
 
-Polecenie prosi o zalogowanie do Expo i do Apple, a potem samo zakłada projekt,
+Drugie polecenie prosi o zalogowanie do Apple, a potem samo zakłada projekt,
 certyfikaty i wpis w App Store Connect, buduje grę i zaprasza do testów. Na
 iPhonie zainstaluj **TestFlight** z App Store i zaloguj się tym samym Apple ID.
 
