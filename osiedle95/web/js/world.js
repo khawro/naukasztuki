@@ -24,7 +24,17 @@ const World = (() => {
   const YOYO_TIME = 24;
   const YOYO_LEN = 58;
 
-  const SECONDS = 240;      // od 18:56 do 19:00
+  // --- zima ----------------------------------------------------------------
+  const ICE_RUN = 2.8;      // na slizgawce rozpedzamy sie ponad zwykly bieg...
+  const ICE_ACC = 0.07;     // ...ale powoli
+  const ICE_TURN = 0.1;     // i jeszcze wolniej zawracamy
+  const ICE_SLIP = 0.02;
+  const STEAM = 3.6;        // predkosc wznoszenia w slupie pary
+  const SLED_MIN = 2.1;     // sanki: predkosc zalezy od stoku i przechylu
+  const SLED_MAX = 4.1;
+  const BALL_G = 0.11;      // sniezka leci lukiem
+
+  const SECONDS = 240;      // cztery minuty na zegarku
   const MAX_HP = 3;
 
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -42,8 +52,8 @@ const World = (() => {
       lv, frame: 0, clock: SECONDS * 60, state: "play", stateT: 0, events: [], rng: makeRng(seed),
       caps: lv.caps.map((c) => ({ x: c.x, y: c.y, got: false })),
       crates: lv.crates.map((c) => ({ x: c.x, y: c.y, w: 16, h: 16, item: c.item, broken: false, bump: 0 })),
-      plats: lv.plats.map((p) => ({ ...p, dx: 0, dy: 0, kindc: "oneway", riding: false })),
-      items: [], pots: [], ents: [],
+      plats: lv.plats.map((p) => ({ ...p, dx: 0, dy: 0, sink: 0 })),
+      items: [], pots: [], balls: [], ents: [],
       grid: buildGrid(lv.solids),
       capCols: columnsOf(lv.caps),
       stats: { caps: 0, treasures: [false, false, false], deaths: 0, stomps: 0, score: 0 },
@@ -60,6 +70,7 @@ const World = (() => {
       x: at.x - 5, y: at.y - 20, w: 10, h: 20, vx: 0, vy: 0, face: 1,
       ground: null, coyote: 0, buffer: 0, jumping: false, sprung: 0,
       hp: MAX_HP, inv: 0, hurt: 0, yo: null, yoCool: 0, combo: 0, airT: 0, skid: 0, fallFrom: 0, landT: 99,
+      ride: null, steam: 0, slope: 0,
     };
   }
 
@@ -101,6 +112,11 @@ const World = (() => {
     return out;
   }
 
+  /** Gorna krawedz podloza w punkcie x; stok ma w kazdym miejscu inna. */
+  const topOf = (s, x) => (s.at ? s.at(x) : s.y);
+
+  const STILL = new Set(["nettle", "barrier", "mum", "jamnik", "kot", "mikolaj", "karpiarz", "balwan", "sanki"]);
+
   /** Wrogowie i mechanizmy; po smierci stawiani od nowa. */
   function spawnEnts(w) {
     w.ents = w.lv.ents.map((e, id) => {
@@ -111,7 +127,11 @@ const World = (() => {
       if (e.type === "checkpoint") o.on = w.cp.id >= 0 && e.x <= w.cp.x + 4;
       if (e.type === "treasure") o.alive = !w.stats.treasures[e.nr];
       if (e.type === "tire" || e.type === "awning" || e.type === "van") o.spring = 0;
-      o.still = e.type === "nettle" || e.type === "barrier" || e.type === "mum" || e.type === "jamnik";
+      if (e.type === "sopel") { o.state = "wisi"; o.dy = 0; }
+      if (e.type === "lobuz") { o.state = "czeka"; o.t = e.delay || 0; }
+      if (e.type === "para") o.t = e.delay || 0;
+      if (e.type === "sanki") o.state = "stoi";
+      o.still = STILL.has(e.type);
       return o;
     });
   }
@@ -148,6 +168,7 @@ const World = (() => {
 
   function stepPlats(w) {
     w.plats.forEach((p) => {
+      if (p.kind === "kra") { stepFloe(w, p); return; }
       const ph = (w.frame % p.period) / p.period;
       // ruch miekki przy koncach, z krotkim postojem
       const tri = ph < 0.5 ? ph * 2 : 2 - ph * 2;
@@ -160,6 +181,18 @@ const World = (() => {
       p.dx = p.x - ox;
       p.dy = p.y - oy;
     });
+  }
+
+  /** Kra: buja sie na wodzie, a pod ciezarem powoli tonie. */
+  function stepFloe(w, p) {
+    const loaded = w.state === "play" && w.player.ground === p;
+    p.sink = loaded ? Math.min(34, p.sink + p.weak) : Math.max(0, p.sink - 0.5);
+    const ox = p.x;
+    const oy = p.y;
+    if (p.x2 !== undefined) p.x = p.x1 + (p.x2 - p.x1) * (0.5 - 0.5 * Math.cos((w.frame / p.period) * Math.PI * 2));
+    p.y = p.y1 + p.sink + Math.sin(w.frame * 0.05 + p.x1) * 1.2;
+    p.dx = p.x - ox;
+    p.dy = p.y - oy;
   }
 
   // ======================= GRACZ ==========================================
@@ -182,14 +215,21 @@ const World = (() => {
     }
 
     // --- poziomo
-    if (dir) {
+    const ice = onGround && p.ground.tag === "lod";
+    if (p.steam > 0) p.steam--;
+    if (p.ride) steerSled(w, p, inp);
+    else if (dir) {
       const turning = p.vx * dir < -0.2;
       if (turning && onGround && Math.abs(p.vx) > 1.2 && !p.skid) { p.skid = 9; emit(w, "skid", { x: p.x + 5, y: p.y + p.h, dir }); }
-      p.vx += dir * (turning ? TURN : onGround ? ACC : ACC_AIR);
-      if (Math.abs(p.vx) > RUN) p.vx = Math.sign(p.vx) * Math.max(RUN, Math.abs(p.vx) - 0.2);
+      const was = Math.abs(p.vx);
+      if (ice) p.vx += dir * (turning ? ICE_TURN : ICE_ACC);
+      else p.vx += dir * (turning ? TURN : onGround ? ACC : ACC_AIR);
+      // rozped ze slizgawki gasnie na chodniku od razu, w locie prawie wcale
+      const top = Math.max(ice ? ICE_RUN : RUN, was - (onGround ? 0.2 : 0.012));
+      if (Math.abs(p.vx) > top) p.vx = Math.sign(p.vx) * top;
       if (!p.yo) p.face = dir;
     } else if (p.hurt <= 0) {
-      const f = onGround ? 0.2 : 0.06;
+      const f = ice ? ICE_SLIP : onGround ? 0.2 : 0.06;
       p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - Math.sign(p.vx) * f;
     }
 
@@ -199,7 +239,8 @@ const World = (() => {
     if (onGround) p.coyote = COYOTE;
     else if (p.coyote > 0) p.coyote--;
     if (p.buffer > 0 && p.coyote > 0 && p.hurt <= 0) {
-      p.vy = -(JUMP + Math.abs(p.vx) * 0.12);
+      p.vy = -(JUMP + Math.min(RUN, Math.abs(p.vx)) * 0.12);
+      if (p.ride) p.vy = -5.7 + Math.min(0, p.slope * p.vx) * 0.6;
       p.buffer = 0;
       p.coyote = 0;
       p.jumping = true;
@@ -226,10 +267,12 @@ const World = (() => {
     moveX(w, p, p.vx, true);
     const fall = p.vy;
     p.ground = null;
-    moveY(w, p, inp);
+    moveY(w, p, wasGround);
+    if (p.ride) stepRide(w, p, wasGround);
     if (p.ground) {
       if (!wasGround) {
         p.landT = 0;
+        if (p.ground.kind === "kra") p.ground.sink += 3;
         emit(w, "land", { x: p.x + 5, y: p.y + p.h, hard: fall > 4.6, tag: p.ground.tag });
       }
       p.combo = 0;
@@ -242,6 +285,7 @@ const World = (() => {
     touchThings(w, p, inp);
 
     if (p.y > w.lv.h + 24) die(w, "pit");
+    for (const k of w.lv.kill) if (p.x + 5 > k.x0 && p.x + 5 < k.x1 && p.y + p.h > k.y) die(w, k.how);
     const d = w.lv.door;
     if (w.state === "play" && p.ground && Math.abs(p.x + 5 - d.x) < d.w / 2 - 4) {
       w.state = "win";
@@ -252,9 +296,64 @@ const World = (() => {
     }
   }
 
+  // ======================= SANKI ==========================================
+  // Zjezdza sie samo: gracz skacze, a strzalkami pogania albo hamuje.
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function steerSled(w, p, inp) {
+    p.ride.t++;
+    p.face = 1;
+    if (!p.ground) return;
+    const lean = (inp.right ? 0.4 : 0) - (inp.left ? 0.8 : 0);
+    const want = clamp(2.8 + p.slope * 3 + lean, SLED_MIN, SLED_MAX);
+    p.vx += (want - p.vx) * (want > p.vx ? 0.05 : 0.03);
+  }
+
+  function stepRide(w, p, wasGround) {
+    const cx = p.x + 5;
+    if (p.ground) {
+      p.slope = p.ground.at ? clamp((p.ground.at(cx + 5) - p.ground.at(cx - 5)) / 10, -0.7, 0.7) : 0;
+      if (cx >= w.lv.rideEnd) leaveSled(w, p);
+    } else if (wasGround && p.vy >= 0) {
+      p.vy = Math.min(p.vy, p.slope * p.vx - 0.6); // z progu wylatuje sie tak, jak prowadzil stok
+    }
+  }
+
+  function mountSled(w, p, e) {
+    e.state = "jedzie";
+    p.ride = { id: e.id, t: 0 };
+    p.x = e.x - 5;
+    p.y = e.y - p.h;
+    p.vx = Math.max(p.vx, 1.2);
+    p.vy = 0;
+    p.slope = 0;
+    p.jumping = false;
+    emit(w, "sanki", { x: e.x, y: e.y });
+  }
+
+  /** Zaspa na koncu stoku: sanki zostaja, Kuba leci dalej. */
+  function leaveSled(w, p) {
+    const e = w.ents[p.ride.id];
+    e.state = "koniec";
+    e.x = p.x + 5;
+    e.y = p.y + p.h;
+    p.ride = null;
+    p.slope = 0;
+    p.vx = 2.4;
+    p.vy = -5;
+    p.ground = null;
+    p.jumping = false;
+    emit(w, "zaspa", { x: e.x, y: e.y });
+  }
+
   function solidsFor(w, p) {
     const list = near(w, p.x, p.w);
     w.crates.forEach((c) => { if (!c.broken && Math.abs(c.x - p.x) < 40) list.push(c); });
+    // balwan zagradza droge pieszemu; sanki go roztrzaskuja
+    if (w.lv.snowmen && !p.ride) {
+      w.ents.forEach((e) => { if (e.type === "balwan" && e.alive && Math.abs(e.x - p.x) < 40) list.push({ x: e.x - 8, y: e.y - 26, w: 16, h: 26, kind: "solid", tag: "balwan" }); });
+    }
     return list;
   }
 
@@ -274,7 +373,7 @@ const World = (() => {
       else p.x = s.x + s.w;
       if (assist) p.vx = 0;
     }
-    if (p.x < 62) p.x = 62;
+    if (p.x < w.lv.left) p.x = w.lv.left;
   }
 
   function blocked(w, p, x, y) {
@@ -282,7 +381,7 @@ const World = (() => {
     return solidsFor(w, p).some((s) => isSolid(s) && overlap(r, s));
   }
 
-  function moveY(w, p) {
+  function moveY(w, p, wasGround) {
     const prevFeet = p.y + p.h;
     p.y += p.vy;
     const list = solidsFor(w, p);
@@ -312,13 +411,27 @@ const World = (() => {
       const feet = p.y + p.h;
       const tops = list.filter((s) => s.kind === "oneway").concat(w.plats);
       for (const s of tops) {
-        const lift = s.period ? s.dy : 0;
+        const lift = s.period && s !== wasGround ? s.dy : 0; // kto juz stoi, ruszyl sie razem z plyta
         if (p.x + p.w <= s.x || p.x >= s.x + s.w) continue;
         if (prevFeet <= s.y - lift + 1.5 && feet >= s.y) {
           p.y = s.y - p.h;
           p.vy = 0;
           p.ground = s;
         }
+      }
+    }
+    // stok: liczy sie punkt pod srodkiem postaci; schodzac, trzymamy sie zbocza
+    const cx = p.x + p.w / 2;
+    for (const s of list) {
+      if (!s.at || cx < s.x || cx >= s.x + s.w) continue;
+      const top = s.at(cx);
+      const feet = p.y + p.h;
+      if (p.vy < 0) {
+        if (feet > top) p.y = top - p.h;
+      } else if (feet + (wasGround ? 7 : 0) >= top && feet < top + 18) {
+        p.y = top - p.h;
+        p.vy = 0;
+        p.ground = s;
       }
     }
   }
@@ -368,6 +481,7 @@ const World = (() => {
       }
     });
     w.pots.forEach((pot) => { if (overlap(box, { x: pot.x - 6, y: pot.y - 8, w: 12, h: 14 })) { smash(w, pot); award(w, 100, pot.x, pot.y); } });
+    w.balls.forEach((b) => { if (!b.done && overlap(box, { x: b.x - 6, y: b.y - 6, w: 12, h: 12 })) { splat(w, b); award(w, 100, b.x, b.y); } });
     eachCap(w, y.x, (c) => { if (overlap(box, { x: c.x - 5, y: c.y - 5, w: 10, h: 10 })) takeCap(w, c); });
     if (y.t >= YOYO_TIME) { p.yo = null; p.yoCool = 5; }
   }
@@ -385,7 +499,16 @@ const World = (() => {
     if (e.type === "pigeon") return { x: e.x - 7, y: e.y - 12, w: 14, h: 12 };
     if (e.type === "dres") return e.state === "down" ? null : { x: e.x - 7, y: e.y - 28, w: 14, h: 28 };
     if (e.type === "wasp") return { x: e.x - 6, y: e.y - 5, w: 12, h: 9 };
+    if (e.type === "lobuz") return { x: e.x - 6, y: e.y - 23, w: 12, h: 23 };
+    if (e.type === "balwan") return { x: e.x - 8, y: e.y - 27, w: 16, h: 27 };
+    if (e.type === "sopel") return e.state === "brak" || e.state === "rosnie" ? null : { x: e.x - 3, y: e.y + e.dy, w: 6, h: e.len };
     return null;
+  }
+
+  /** 1 = para bucha, ulamek = zaraz buchnie, 0 = cisza. */
+  function steamPower(e) {
+    const k = e.t % (e.on + e.off);
+    return k < e.on ? 1 : k > e.on + e.off - 28 ? 0.3 : 0;
   }
 
   function touchThings(w, p, inp) {
@@ -399,6 +522,7 @@ const World = (() => {
       switch (e.type) {
         case "pigeon":
         case "dres":
+        case "lobuz":
         case "wasp": {
           const hb = hitbox(e);
           if (!hb || !overlap(body, hb) || (e.stun || 0) > 0) break;
@@ -435,6 +559,32 @@ const World = (() => {
             e.squash = 8;
             if (!e.alarm) { e.alarm = 200; emit(w, "alarm", { x: e.x + 26, y: e.y - 26 }); }
           }
+          break;
+        case "sopel":
+          if (e.state === "leci" && overlap(body, hitbox(e))) { breakIcicle(w, e); hurt(w, e.x, "sopel"); }
+          break;
+        case "para":
+          if (steamPower(e) === 1 && Math.abs(p.x + 5 - e.x) < 14 && p.y + p.h <= e.y + 2 && p.y + p.h > e.y - e.h) {
+            p.vy = Math.max(-STEAM, p.vy - 0.8);
+            p.jumping = false;
+            p.combo = 0;
+            if (!p.steam) emit(w, "para", { x: e.x, y: p.y + p.h });
+            p.steam = 14;
+          }
+          break;
+        case "sanki":
+          if (e.state === "stoi" && !p.ride && p.vy >= 0 && Math.abs(p.x + 5 - e.x) < 15 && Math.abs(p.y + p.h - e.y) < 12) mountSled(w, p, e);
+          break;
+        case "balwan":
+          if (p.ride && overlap(body, hitbox(e))) {
+            const over = p.vy > 0 && p.y + p.h - p.vy <= e.y - 17;
+            smashSnowman(w, e, over ? "stomp" : "sled");
+            if (over) { p.vy = inp.jump ? -5.6 : -4; p.ground = null; } else hurt(w, e.x, "balwan");
+          }
+          break;
+        case "kot":
+        case "mikolaj":
+          if (!e.met && Math.abs(e.x - p.x - 5) < 52 && Math.abs(e.y - p.y - p.h) < 40) { e.met = true; emit(w, "hej", { x: e.x, y: e.y, id: e.id, who: e.type }); }
           break;
         case "treasure":
           if (Math.abs(e.x - p.x - 5) < 15 && Math.abs(e.y - p.y - 10) < 19) {
@@ -474,6 +624,12 @@ const World = (() => {
         hurt(w, pot.x);
       }
     });
+    w.balls.forEach((b) => {
+      if (!b.done && overlap(body, { x: b.x - 4, y: b.y - 4, w: 8, h: 8 })) {
+        splat(w, b);
+        hurt(w, b.x - b.vx * 4, "sniezka");
+      }
+    });
   }
 
   function bounce(w, p, e, power, kind) {
@@ -488,6 +644,8 @@ const World = (() => {
   }
 
   function hitEnemy(w, e, how, dir) {
+    if (e.type === "sopel") { breakIcicle(w, e); award(w, 50, e.x, e.y + 14); return; }
+    if (e.type === "balwan") { smashSnowman(w, e, how); return; }
     if (e.type === "dres") {
       e.hp--;
       if (e.hp > 0) {
@@ -522,6 +680,12 @@ const World = (() => {
       e.dir = dir;
       emit(w, "dresDown", { x: e.x, y: e.y - 16, how, combo: w.player.combo });
       for (let i = 0; i < 3; i++) w.items.push({ type: "cap", x: e.x, y: e.y - 20, vx: (i - 1) * 0.7, vy: -3.4 - (i % 2), t: 0, bonus: true });
+    } else if (e.type === "lobuz") {
+      e.alive = false;
+      e.state = "padl";
+      e.gone = 0;
+      e.dir = -dir;
+      emit(w, "lobuzDown", { x: e.x, y: e.y - 14, how, combo: w.player.combo });
     } else {
       e.alive = false;
       e.state = "dead";
@@ -538,9 +702,19 @@ const World = (() => {
     p.yo = null;
     if (p.hp <= 0) { die(w, how); return; }
     p.inv = 100;
-    p.hurt = 18;
-    p.vx = (p.x + 5 < fromX ? -1 : 1) * 1.7;
-    p.vy = -3.2;
+    if (p.ride) {
+      // na sankach nie ma jak uskoczyc: podskok i strata predkosci
+      p.vx *= 0.6;
+      p.vy = -2.4;
+      p.ground = null;
+      p.jumping = false;
+      emit(w, "hurt", { x: p.x + 5, y: p.y + 8, how });
+      return;
+    }
+    const soft = how === "sniezka"; // szczypie, ale nie straca z kry do wody
+    p.hurt = soft ? 10 : 18;
+    p.vx = (p.x + 5 < fromX ? -1 : 1) * (soft ? 0.8 : 1.7);
+    p.vy = soft ? -2 : -3.2;
     p.ground = null;
     p.jumping = false;
     emit(w, "hurt", { x: p.x + 5, y: p.y + 8, how });
@@ -551,11 +725,13 @@ const World = (() => {
     if (w.state !== "play") return;
     w.state = "dead";
     w.stateT = 0;
+    w.how = how;
     w.stats.deaths++;
     p.hp = 0;
     p.yo = null;
     p.vx = 0;
-    p.vy = how === "pit" ? 0 : -5.4;
+    if (p.ride) { w.ents[p.ride.id].state = "przepadly"; p.ride = null; }
+    p.vy = how === "pit" || how === "woda" ? 0 : -5.4;
     p.ground = null;
     emit(w, "die", { x: p.x + 5, y: p.y + 8, how });
   }
@@ -573,6 +749,7 @@ const World = (() => {
     w.player = newPlayer(w.cp);
     w.player.inv = 70;
     w.pots = [];
+    w.balls = [];
     w.items = [];
     spawnEnts(w);
     w.state = "play";
@@ -627,9 +804,101 @@ const World = (() => {
         e.dir = Math.cos(e.t * 0.026) >= 0 ? 1 : -1;
       } else if (e.type === "dres") stepDres(w, e, px, py);
       else if (e.type === "granny") stepGranny(w, e, px, py);
+      else if (e.type === "sopel") stepIcicle(w, e, px, py);
+      else if (e.type === "lobuz") stepThrower(w, e, px, py);
     }
     for (const pot of w.pots) stepPot(w, pot);
     w.pots = w.pots.filter((q) => !q.done);
+    for (const b of w.balls) stepBall(w, b);
+    w.balls = w.balls.filter((b) => !b.done);
+  }
+
+  // ======================= ZIMA ===========================================
+
+  /** Sopel: drga ostrzegawczo, spada, a po chwili odrasta. */
+  function stepIcicle(w, e, px, py) {
+    if (e.state === "wisi") {
+      if (w.state === "play" && Math.abs(px - e.x) < e.range && py > e.y + 10 && py - e.y < 170) {
+        e.state = "drga";
+        e.t = 0;
+        emit(w, "sopelTrzask", { x: e.x, y: e.y });
+      }
+    } else if (e.state === "drga") {
+      if (e.t > e.wait) { e.state = "leci"; e.t = 0; e.vy = 0; }
+    } else if (e.state === "leci") {
+      e.vy = Math.min(4.6, e.vy + 0.2);
+      const prev = e.y + e.dy + e.len;
+      e.dy += e.vy;
+      const tip = e.y + e.dy + e.len;
+      const under = w.ents.find((q) => q.alive && (q.type === "dres" || q.type === "pigeon") && Math.abs(q.x - e.x) < 12 && overlap(hitbox(e), hitbox(q) || e));
+      if (under) { hitEnemy(w, under, "sopel", 1); breakIcicle(w, e); } else if (near(w, e.x - 2, 4).some((s) => e.x >= s.x && e.x < s.x + s.w && prev <= topOf(s, e.x) + 1 && tip >= topOf(s, e.x))) breakIcicle(w, e);
+      else if (e.dy > 400) { e.state = "brak"; e.t = 0; }
+    } else if (e.state === "brak") {
+      if (e.t > 260) { e.state = "rosnie"; e.t = 0; e.dy = 0; }
+    } else if (e.t > 40) { e.state = "wisi"; e.t = 0; }
+  }
+
+  function breakIcicle(w, e) {
+    if (e.state === "brak") return;
+    emit(w, "sopelPekl", { x: e.x, y: e.y + e.dy + e.len });
+    e.state = "brak";
+    e.t = 0;
+  }
+
+  /**
+   * Lobuz zza snieznego muru: przymierza sie i rzuca lukiem tam, gdzie biegnie
+   * Kuba. Strzeze swojego fortu od lewej - w plecy nikomu nie rzuca.
+   */
+  function stepThrower(w, e, px, py) {
+    if (e.state !== "rzut") e.dir = px < e.x ? -1 : 1;
+    const dist = Math.abs(px - e.x);
+    if (e.state === "czeka") {
+      if (w.state === "play" && e.t > e.rest && px < e.x - 20 && dist < e.range && Math.abs(py - e.y) < 120) {
+        e.state = "mierzy";
+        e.t = 0;
+        if (!e.met) { e.met = true; emit(w, "lobuzAlert", { x: e.x, y: e.y - 34, id: e.id }); }
+      }
+    } else if (e.state === "mierzy") {
+      if (e.t > 28) {
+        const n = clamp(dist / 2.7, 34, 60); // czas lotu w klatkach
+        const x = e.x + e.dir * 5;
+        const y = e.y - 25;
+        const aim = px + w.player.vx * n * 0.55;
+        w.balls.push({ x, y, vx: clamp((aim - x) / n, -3.6, 3.6), vy: (py - 11 - y) / n - 0.5 * BALL_G * n, t: 0 });
+        e.state = "rzut";
+        e.t = 0;
+        emit(w, "sniezkaRzut", { x, y });
+      }
+    } else if (e.t > 16) { e.state = "czeka"; e.t = 0; }
+  }
+
+  function stepBall(w, b) {
+    b.t++;
+    b.vy += BALL_G;
+    b.x += b.vx;
+    b.y += b.vy;
+    const hit = near(w, b.x - 2, 4).some((s) => {
+      if (b.x < s.x || b.x >= s.x + s.w) return false;
+      const top = topOf(s, b.x);
+      return s.kind === "solid" ? b.y > top && b.y < s.y + s.h : b.vy > 0 && b.y >= top && b.y - b.vy <= top + 2;
+    });
+    if (hit) splat(w, b);
+    if (b.y > w.lv.h + 20) b.done = true;
+  }
+
+  function splat(w, b) {
+    if (b.done) return;
+    b.done = true;
+    emit(w, "sniezkaPac", { x: b.x, y: b.y });
+  }
+
+  function smashSnowman(w, e, how) {
+    if (!e.alive) return;
+    e.alive = false;
+    e.gone = 0;
+    award(w, 100, e.x, e.y - 30);
+    emit(w, "balwanRozbity", { x: e.x, y: e.y - 14, how, skin: e.skin });
+    for (let i = 0; i < (e.caps || 0); i++) w.items.push({ type: "cap", x: e.x, y: e.y - 16, vx: (i - (e.caps - 1) / 2) * 0.6, vy: -3.4 - (i % 2) * 0.6, t: 0 });
   }
 
   function stepDres(w, e, px, py) {
@@ -721,9 +990,9 @@ const World = (() => {
       it.x += it.vx;
       it.y += it.vy;
       if (it.vy > 0) {
-        const s = near(w, it.x, 1).find((q) => it.x >= q.x && it.x < q.x + q.w && prev <= q.y + 1 && it.y >= q.y);
+        const s = near(w, it.x, 1).find((q) => it.x >= q.x && it.x < q.x + q.w && prev <= topOf(q, it.x) + 1 && it.y >= topOf(q, it.x));
         if (s) {
-          it.y = s.y;
+          it.y = topOf(s, it.x);
           it.vy = it.vy > 1.2 ? -it.vy * 0.45 : 0;
           it.vx *= 0.7;
         }
@@ -733,5 +1002,5 @@ const World = (() => {
     w.items = w.items.filter((it) => !it.done);
   }
 
-  return { create, step, respawn, hitbox, MAX_HP, SECONDS, YOYO_TIME, RUN };
+  return { create, step, respawn, hitbox, steamPower, MAX_HP, SECONDS, YOYO_TIME, RUN };
 })();

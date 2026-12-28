@@ -6,7 +6,7 @@
 const CACHE = "osiedle95";
 const FILES = [
   "./", "index.html", "manifest.webmanifest",
-  ...["gfx", "font", "sprites", "props", "scenery", "level", "world", "audio", "stage", "input", "fx", "view", "ui", "game"].map((n) => `js/${n}.js`),
+  ...["gfx", "font", "sprites", "props", "zima", "zima-sprite", "scenery", "level", "plansza1", "plansza2", "world", "audio", "stage", "input", "fx", "zima-widok", "view", "ui", "sceny", "game"].map((n) => `js/${n}.js`),
   ...[180, 192, 512].map((n) => `icons/icon-${n}.png`),
 ];
 

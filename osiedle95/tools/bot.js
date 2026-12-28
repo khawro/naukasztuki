@@ -7,6 +7,7 @@
  *
  *   node tools/bot.js              wszystkie trasy rownolegle
  *   node tools/bot.js skarb-1      jedna trasa
+ *   node tools/bot.js zima         trasy, ktorych nazwa zaczyna sie od "zima"
  *   node tools/bot.js --zapis x.json   dodatkowo zapisz nacisniete przyciski
  */
 
@@ -18,11 +19,22 @@ const T = 16;
 const G = 368;
 const HOLD = 8; // tyle klatek trwa jedna decyzja
 
-// from: 0 = start, 1 i 2 = budka telefoniczna; albo wprost start: [x, y]
+// nr: ktora plansza (0 = pierwsza); from: 0 = start, 1.. = numer budki
+// telefonicznej; albo wprost start: [x, y]
 // Punkty: kafelek x, y stop, tolerancja w poziomie i w pionie
 const at = (x, y, rx = 14, ry = 10) => ({ x: x * T, y, rx, ry });
 const loot = (nr, x, y) => ({ x: x * T, y, loot: nr });
 const DOOR = { x: 230.2 * T + 21, y: G, door: true };
+const DOOR2 = { x: 303.2 * T + 21, y: G, door: true };
+
+// Odcinki drugiej planszy; z nich skladaja sie trasy
+const MARKET = [at(28, G), at(34.5, G, 30, 60), at(44, G, 30, 30), at(50.5, G - 40, 50, 70), at(56.4, G, 20, 60)];
+const STREET = [at(70, G, 30, 60), at(80, G, 30, 60), at(90, G, 30, 60), at(94.6, G, 20, 60)];
+const BALCONIES = [at(67.6, G - 25, 18, 8), at(71.4, G - 68, 28, 6), at(77, G - 106, 28, 6), at(82.8, G - 142, 28, 6), at(88.4, G - 160, 26, 6), loot(0, 92.4, G - 188), at(94.6, G, 24, 60)];
+const POND = [at(102.8, G, 34, 24), at(109.3, G, 34, 24), at(115.4, G, 38, 24), at(119.5, G, 26, 24), at(125.4, G, 24, 50), at(133, G, 38, 24), at(139.6, G, 24, 40), at(145.4, G, 20, 60)];
+const STEAM = [at(159.8, G, 12, 60), at(163.4, G - 104, 30, 6)];
+const RIDE = [at(179, 120, 14, 20), at(195, 180, 50, 90), at(212, 220, 60, 120)];
+const FINISH = [at(260, 336, 60, 120), at(289, G, 60, 80), DOOR2];
 
 const ROUTES = {
   "start-budka1": { from: 0, goals: [at(20, G), at(35, G, 30, 60), at(48.5, G - 20, 40, 60), at(58, G - 48, 16), at(70.5, G - 48, 18), at(77, G - 6, 40, 40), at(83, G, 30, 60), at(95.4, G, 20, 60)] },
@@ -40,6 +52,20 @@ const ROUTES = {
   ] },
   // kto spadnie miedzy bloki, tez musi miec ktoredy wrocic
   "miedzy-blokami": { start: [174, G], goals: [at(181, G, 30, 60), at(187, G, 30, 60), at(192, G, 30, 70), at(203, G, 40, 60), DOOR] },
+  "zima-start-budka1": { nr: 1, from: 0, goals: MARKET },
+  "zima-budka1-budka2": { nr: 1, from: 1, goals: STREET },
+  "zima-skarb-1": { nr: 1, from: 1, goals: BALCONIES },
+  "zima-budka2-budka3": { nr: 1, from: 2, goals: POND },
+  "zima-budka3-gora": { nr: 1, from: 3, goals: [...STEAM, at(168.6, 180, 16, 60), at(173.6, 120, 24, 8)] },
+  "zima-skarb-2": { nr: 1, from: 3, goals: [...STEAM, at(168.6, 140, 18, 60), at(163.6, 128, 30, 6), loot(1, 162, 106)] },
+  "zima-sanki": { nr: 1, from: 4, goals: [...RIDE, at(236, 290, 60, 120), ...FINISH] },
+  "zima-skarb-3": { nr: 1, from: 4, goals: [...RIDE, at(233, 190, 60, 8), loot(2, 243.4, 168), ...FINISH] },
+  // sanki mozna ominac i zejsc z gorki na wlasnych nogach
+  "zima-pieszo": { nr: 1, start: [184, 125], goals: [at(195, 172, 40, 60), at(210, 211, 40, 90), at(222, 250, 40, 60), at(232, 274, 40, 90), at(249, 312, 40, 60), at(259, 332, 40, 90), at(280, 367, 40, 60), DOOR2] },
+  "zima-calosc": { nr: 1, from: 0, goals: [
+    ...MARKET, ...BALCONIES, ...POND, ...STEAM, at(168.6, 140, 18, 60), at(163.6, 128, 30, 6), loot(1, 162, 106), at(173.6, 120, 40, 60),
+    ...RIDE, at(233, 190, 60, 8), loot(2, 243.4, 168), ...FINISH,
+  ] },
   "skarb-3": { from: 2, goals: [at(167.5, G - 22, 18, 6), at(167.5, 200, 30, 20), at(164, 160, 30, 6), at(155.6, 160, 20, 60), loot(2, 151.4, 112)] },
 };
 
@@ -57,11 +83,13 @@ function clone(w) {
   c.plats = w.plats.map((o) => ({ ...o }));
   c.items = w.items.map((o) => ({ ...o }));
   c.pots = w.pots.map((o) => ({ ...o }));
+  c.balls = w.balls.map((o) => ({ ...o }));
   c.ents = w.ents.map((o) => ({ ...o }));
   c.stats = { ...w.stats, treasures: w.stats.treasures.slice() };
   c.cp = { ...w.cp };
   const p = { ...w.player };
   if (p.yo) p.yo = { ...p.yo, hit: new Set(p.yo.hit) };
+  if (p.ride) p.ride = { ...p.ride };
   if (p.ground) {
     const a = w.plats.indexOf(p.ground);
     const b = w.crates.indexOf(p.ground);
@@ -83,7 +111,7 @@ function reached(w, g) {
 function solve(name) {
   let r = null;
   for (const width of [26, 60, 130]) {
-    r = search(name, width, name === "calosc" ? 900 : 420);
+    r = search(name, width, name.endsWith("calosc") ? 900 : 420);
     if (r.ok) break;
   }
   return r;
@@ -92,7 +120,7 @@ function solve(name) {
 function search(name, width, maxSteps) {
   const { Level, World } = load();
   const route = ROUTES[name];
-  const lv = Level.define();
+  const lv = Level.define(route.nr || 0);
   const w0 = World.create(lv);
   if (route.start) {
     w0.player.x = route.start[0] * T - 5;
@@ -181,7 +209,8 @@ if (require.main === module) {
     process.send(solve(args[0]));
     process.disconnect();
   } else {
-    const names = args.length ? args : Object.keys(ROUTES);
+    const all = Object.keys(ROUTES);
+    const names = args.length ? args.flatMap((a) => (ROUTES[a] ? a : all.filter((n) => n.startsWith(a)))) : all;
     const t0 = Date.now();
     Promise.all(names.map((n) => new Promise((done) => {
       const child = fork(__filename, [n]);

@@ -9,7 +9,7 @@ const path = require("path");
 const vm = require("vm");
 
 const WEB = path.join(__dirname, "..", "web");
-const LOGIC = ["gfx", "font", "props", "level", "world"];
+const LOGIC = ["gfx", "font", "props", "zima", "level", "plansza1", "plansza2", "world"];
 
 function load() {
   const code = LOGIC.map((n) => fs.readFileSync(path.join(WEB, "js", n + ".js"), "utf8")).join("\n");

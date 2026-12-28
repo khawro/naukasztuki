@@ -3,49 +3,67 @@
  *
  * Pora dnia to liczba 0..3 (popoludnie -> zmierzch). Bitmapy planow rysowane
  * sa raz, a wieczor zapada wylacznie przez podmiane palety - lacznie z oknami,
- * ktore zapalaja sie w trzech turach.
+ * ktore zapalaja sie w trzech turach. Motyw (jesien, zima) ma wlasne niebo,
+ * wlasne kolory i pare dodatkow: snieg na dachach, swierki, ksiezyc.
  */
 
 const Scenery = (() => {
   const { Bmp, BAYER, toRgb } = Gfx;
 
   // Kolory w czterech porach dnia; miedzy nimi interpolujemy.
-  const SKY = [
-    ["#3f74c8", "#5c92da", "#87b3e6", "#b8cfe8", "#ecd9cf", "#ffdcae", "#ffe5a8", "#fff2cc"],
-    ["#3b3390", "#6b42a4", "#a34ea4", "#da5f8c", "#f67f66", "#ffa656", "#ffcc6e", "#ffe89c"],
-    ["#1d1754", "#352273", "#5d2e8c", "#923d92", "#c84d82", "#ec6d64", "#ff9a58", "#ffc576"],
-    ["#0c0b34", "#16134c", "#261c66", "#3f277d", "#60318b", "#8b3d90", "#b94e86", "#e06f78"],
-  ];
-  const T = {}; // nazwa -> indeks w palecie tla
-  const KEYS = [];
-  const def = (name, ...colors) => {
-    T[name] = KEYS.length;
-    KEYS.push(colors.map(toRgb));
+  const SKY = {
+    jesien: [
+      ["#3f74c8", "#5c92da", "#87b3e6", "#b8cfe8", "#ecd9cf", "#ffdcae", "#ffe5a8", "#fff2cc"],
+      ["#3b3390", "#6b42a4", "#a34ea4", "#da5f8c", "#f67f66", "#ffa656", "#ffcc6e", "#ffe89c"],
+      ["#1d1754", "#352273", "#5d2e8c", "#923d92", "#c84d82", "#ec6d64", "#ff9a58", "#ffc576"],
+      ["#0c0b34", "#16134c", "#261c66", "#3f277d", "#60318b", "#8b3d90", "#b94e86", "#e06f78"],
+    ],
+    zima: [
+      ["#5b86c8", "#7ba3da", "#a0c0e8", "#c5d8f0", "#e6e2ee", "#fbdfd8", "#ffe3c0", "#fff2d6"],
+      ["#3d4fa0", "#5d6ab8", "#8b86ca", "#bb9dd0", "#e4abc6", "#fab8ac", "#ffcc9e", "#ffe2b2"],
+      ["#1f2a6e", "#2f3e8a", "#4b56a4", "#7269b4", "#a07dbc", "#cc91b8", "#ecb0ae", "#f9c8aa"],
+      ["#0a1238", "#101d4e", "#182b68", "#233c80", "#345292", "#4b68a0", "#6780ae", "#879bba"],
+    ],
   };
-  def("none", "#000000", "#000000", "#000000", "#000000");
-  def("far", "#a9a9cf", "#a4528f", "#5b2b7c", "#2b1c60");
-  def("farD", "#9596c2", "#8b4488", "#4a2370", "#221652");
-  def("farL", "#c9c3da", "#c96a8c", "#7c3a88", "#3a2672");
-  def("lit", "#efc9a6", "#dd7f70", "#8f4384", "#48327e");
-  def("shade", "#ab97bd", "#8c4889", "#572b71", "#2d2163");
-  def("trim", "#fbe3c6", "#f3a07a", "#ad538d", "#5d4190");
-  def("glass", "#7c93c4", "#5d387c", "#391f5d", "#1d154a");
-  def("accA", "#7fbfae", "#b0608a", "#6d3a86", "#3a2f7c");
-  def("accB", "#e59a80", "#e0686a", "#9a3f7c", "#4c2c76");
-  def("win1", "#7c93c4", "#ffd97a", "#ffe08a", "#ffe08a");
-  def("win2", "#7c93c4", "#5d387c", "#ffcf6e", "#ffd67a");
-  def("win3", "#7c93c4", "#5d387c", "#391f5d", "#ffc766");
-  def("tv", "#7c93c4", "#5d387c", "#6fd0ff", "#7fdcff");
-  def("near", "#4d8f63", "#53407c", "#2b1d55", "#170f3b");
-  def("nearL", "#83b968", "#8a5590", "#48306f", "#291c58");
-  def("nearD", "#35705c", "#3d2e68", "#1f1544", "#0f0a2c");
-  def("cloudL", "#ffffff", "#ffd3a0", "#f08a7a", "#7a3f8e");
-  def("cloud", "#e6ebf5", "#f29c88", "#b04f8a", "#4f2c7e");
-  def("cloudD", "#c0cde8", "#bf6494", "#6f348a", "#33206c");
-  def("sun", "#fffbe2", "#fff3b8", "#ffd98a", "#ff9e7a");
-  def("sunGlow", "#fff0c0", "#ffd37a", "#ff9e62", "#c85a80");
-  def("red", "#e05a5a", "#ee3f5a", "#ff4460", "#ff4460");
-  def("white", "#f4f0ee", "#ffd9c0", "#c98aa8", "#6a4a90");
+  const T = {}; // nazwa -> indeks w palecie tla
+  const KEYS = { jesien: [], zima: [] };
+  /** Kolor o czterech porach dnia, osobno dla obu motywow. */
+  const def = (name, jesien, zima) => {
+    T[name] = KEYS.jesien.length;
+    KEYS.jesien.push(jesien.split(" ").map(toRgb));
+    KEYS.zima.push(zima.split(" ").map(toRgb));
+  };
+  def("none", "#000000 #000000 #000000 #000000", "#000000 #000000 #000000 #000000");
+  def("far", "#a9a9cf #a4528f #5b2b7c #2b1c60", "#aebfe0 #9089c0 #51539a #263274");
+  def("farD", "#9596c2 #8b4488 #4a2370 #221652", "#9bafd4 #7b76b0 #434486 #1e285f");
+  def("farL", "#c9c3da #c96a8c #7c3a88 #3a2672", "#d3dcf0 #b9a2cb #726cb0 #35427f");
+  def("lit", "#efc9a6 #dd7f70 #8f4384 #48327e", "#dccfda #bb93b5 #7060a2 #3a4380");
+  def("shade", "#ab97bd #8c4889 #572b71 #2d2163", "#a0a7cc #7d6da6 #474284 #252d66");
+  def("trim", "#fbe3c6 #f3a07a #ad538d #5d4190", "#f1ecf2 #e0b8c9 #9182bd #4d589b");
+  def("glass", "#7c93c4 #5d387c #391f5d #1d154a", "#7f94c4 #555291 #323779 #1a2254");
+  def("accA", "#7fbfae #b0608a #6d3a86 #3a2f7c", "#8dbac2 #8a82b3 #4f5b99 #2b3b78");
+  def("accB", "#e59a80 #e0686a #9a3f7c #4c2c76", "#dca8a2 #c2819e #755692 #3b3976");
+  def("win1", "#7c93c4 #ffd97a #ffe08a #ffe08a", "#ffe7a0 #ffdc86 #ffe08a #ffe08a");
+  def("win2", "#7c93c4 #5d387c #ffcf6e #ffd67a", "#7f94c4 #ffd27c #ffcf6e #ffd67a");
+  def("win3", "#7c93c4 #5d387c #391f5d #ffc766", "#7f94c4 #555291 #ffc766 #ffc766");
+  def("tv", "#7c93c4 #5d387c #6fd0ff #7fdcff", "#7f94c4 #6fd0ff #6fd0ff #7fdcff");
+  def("near", "#4d8f63 #53407c #2b1d55 #170f3b", "#4f7d86 #454f86 #26306a #111b48");
+  def("nearL", "#83b968 #8a5590 #48306f #291c58", "#74a3a6 #6a70a8 #3b4685 #1d2b60");
+  def("nearD", "#35705c #3d2e68 #1f1544 #0f0a2c", "#3b6276 #323b72 #1b2356 #0b133a");
+  def("cloudL", "#ffffff #ffd3a0 #f08a7a #7a3f8e", "#ffffff #ffdccb #cda0c6 #4d589a");
+  def("cloud", "#e6ebf5 #f29c88 #b04f8a #4f2c7e", "#e6edf8 #e8afbd #8e70b2 #364487");
+  def("cloudD", "#c0cde8 #bf6494 #6f348a #33206c", "#c1cfea #ad84b3 #595298 #242e6a");
+  def("sun", "#fffbe2 #fff3b8 #ffd98a #ff9e7a", "#fffbe8 #ffefc4 #ffd9a0 #ffb98a");
+  def("sunGlow", "#fff0c0 #ffd37a #ff9e62 #c85a80", "#ffeccb #ffd2a4 #f7a596 #a86a9a");
+  def("red", "#e05a5a #ee3f5a #ff4460 #ff4460", "#e06a70 #dd5470 #ff4460 #ff4460");
+  def("white", "#f4f0ee #ffd9c0 #c98aa8 #6a4a90", "#f6f3f6 #f3d3da #a897c8 #5a67a6");
+  def("snow", "#ffffff #ffffff #ffffff #ffffff", "#fbfdff #ffe9e2 #bcbcec #8398da");
+  def("snowB", "#ffffff #ffffff #ffffff #ffffff", "#cfdff5 #dcbbd6 #898aca #5568b4");
+  def("moon", "#ffffff #ffffff #ffffff #ffffff", "#f3f6ff #f6f0ff #fdf6e4 #fff8e0");
+  def("moonD", "#ffffff #ffffff #ffffff #ffffff", "#dfe7f6 #e2d6ea #e5d9d2 #e3dcd0");
+
+  let theme = "jesien";
+  const winter = () => theme === "zima";
 
   const lerp3 = (a, b, k) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * k));
   function key(colors, t) {
@@ -55,7 +73,7 @@ const Scenery = (() => {
   /** Okna nie sciemniaja sie plynnie - zapalaja sie nagle. */
   const SNAP = new Set(["win1", "win2", "win3", "tv"]);
   function paletteAt(t) {
-    return KEYS.map((colors, i) => {
+    return KEYS[theme].map((colors, i) => {
       const name = Object.keys(T)[i];
       if (SNAP.has(name)) return colors[Math.min(3, Math.round(t + 0.15))];
       return key(colors, t);
@@ -64,11 +82,20 @@ const Scenery = (() => {
 
   // --- rysowanie planow ----------------------------------------------------
 
+  /** Snieg na dachu w tle: falista kreska z cieniem od spodu. */
+  function drift(b, x, y, w, t) {
+    for (let i = 0; i < w; i++) {
+      const k = Math.max(1, t + Math.round(Math.sin((x + i) * 0.4) * 0.7) - (i === 0 || i === w - 1 ? 1 : 0));
+      b.rect(x + i, y - k + 1, 1, k + 1, T.snow).px(x + i, y + 1, T.snowB);
+    }
+  }
+
   function block(b, x, y, w, h, r, big) {
     const ground = b.h;
     const side = big ? 10 : 5;
     b.rect(x, y, w, ground - y, T.lit).rect(x + w, y + 2, side, ground - y, T.shade);
     b.rect(x - 1, y, w + 2, 2, T.trim).rect(x + w + 1, y + 1, side, 2, T.shade);
+    if (winter()) drift(b, x - 1, y, w + 2 + (side >> 1), big ? 4 : 2);
     const cw = big ? 13 : 9;
     const ch = big ? 13 : 9;
     const accent = r() < 0.5 ? T.accA : T.accB;
@@ -87,6 +114,7 @@ const Scenery = (() => {
     }
     // dach: anteny i maszynownie
     b.rect(x + Math.floor(w * 0.3), y - 6, 12, 6, T.shade).rect(x + Math.floor(w * 0.3), y - 6, 12, 1, T.trim);
+    if (winter()) drift(b, x + Math.floor(w * 0.3), y - 6, 12, 2);
     for (let i = 0; i < w / 26; i++) {
       const ax = x + 4 + Math.floor(r() * (w - 10));
       const ah = 6 + Math.floor(r() * 9);
@@ -103,6 +131,7 @@ const Scenery = (() => {
       const h = 34 + Math.floor(r() * 44);
       if (x + w > 636) break;
       b.rect(x, 120 - h, w, h, T.far).rect(x + w, 122 - h, 4, h, T.farD).rect(x, 120 - h, w, 1, T.farL);
+      if (winter()) b.rect(x, 119 - h, w, 2, T.snow).rect(x + w, 121 - h, 4, 1, T.snowB);
       for (let cy = 124 - h; cy < 118; cy += 5) for (let cx = x + 2; cx < x + w - 2; cx += 4) {
         const roll = r();
         if (roll < 0.1) b.rect(cx, cy, 2, 2, T.win1);
@@ -136,7 +165,48 @@ const Scenery = (() => {
     return b;
   }
 
+  /** Bliski plan zima: swierki po pas w sniegu i pagorki. */
+  function buildNearWinter() {
+    const r = Props.rand(77);
+    const b = new Bmp(720, 84);
+    const spruce = (cx, h) => {
+      const tiers = Math.max(3, Math.round(h / 11));
+      const step = (h - 3) / (tiers + 0.4);
+      for (let i = tiers - 1; i >= 0; i--) {
+        const y0 = Math.round(78 - h + i * step);
+        const y1 = Math.round(y0 + step * 1.4);
+        const half = h * 0.3 * (0.35 + (0.65 * (i + 1)) / tiers);
+        for (let y = y0; y <= y1; y++) {
+          const x = Math.round((half * (y - y0)) / (y1 - y0));
+          b.rect(cx - x, y, x * 2 + 1, 1, T.near).rect(cx + Math.ceil(x / 2), y, Math.floor(x / 2) + 1, 1, T.nearD);
+          if (r() < 0.62) b.rect(cx - x, y, 1 + Math.floor(r() * 3), 1, T.snow);
+          if (r() < 0.4) b.rect(cx + x - 1, y, 2, 1, T.snowB);
+          if (x > 2 && r() < 0.5) b.rect(cx - x + 2, y, 2, 1, T.nearL);
+        }
+      }
+      b.rect(cx - 1, 76, 3, 8, T.nearD);
+    };
+    for (let x = 60; x < 720; x += 180) b.rect(x, 20, 2, 64, T.nearD).rect(x, 20, 10, 2, T.nearD).rect(x, 19, 10, 1, T.snow).rect(x + 6, 22, 5, 2, T.win1);
+    for (let x = 18; x < 706; x += 20 + Math.floor(r() * 52)) spruce(x, 34 + Math.floor(r() * 34));
+    for (let x = 0; x < 720; x++) {
+      // okres 720, zeby pas dalo sie zawinac bez szwu
+      const a = (x / 720) * Math.PI * 2;
+      const top = 71 + Math.round(3.2 * Math.sin(a * 5) + 1.8 * Math.sin(a * 13));
+      b.rect(x, top, 1, 84 - top, T.snow).rect(x, top + 5, 1, 84, T.snowB);
+      if ((x + top) % 2) b.px(x, top + 4, T.snowB);
+      if (r() < 0.05) b.rect(x, top + 7, 5, 1, T.snow);
+    }
+    return b;
+  }
+
+  function moonBmp() {
+    const b = new Bmp(26, 26);
+    b.disc(13, 13, 11, T.moon).disc(9, 9, 2, T.moonD).disc(16, 15, 3, T.moonD).disc(10, 18, 1, T.moonD).rect(17, 6, 2, 2, T.moonD);
+    return b;
+  }
+
   function buildNear() {
+    if (winter()) return buildNearWinter();
     const r = Props.rand(77);
     const b = new Bmp(720, 84);
     const tree = (cx, h, half) => {
@@ -181,11 +251,18 @@ const Scenery = (() => {
   let now = null;
   let next = null;
 
-  function init() {
-    layers = {
-      far: buildFar(), mid: buildMid(), near: buildNear(), sun: sunBmp(),
-      clouds: [[11, 96], [23, 64], [37, 120], [51, 80]].map(([s, w]) => buildCloud(s, w)),
-    };
+  const built = {};
+  /** Przelacza motyw; plany kazdego rysuja sie tylko raz. */
+  function init(name = "jesien") {
+    theme = name;
+    if (!built[name]) {
+      built[name] = {
+        far: buildFar(), mid: buildMid(), near: buildNear(), sun: sunBmp(), moon: moonBmp(),
+        clouds: [[11, 96], [23, 64], [37, 120], [51, 80]].map(([s, w]) => buildCloud(s, w)),
+      };
+    }
+    layers = built[name];
+    since = null;
   }
 
   function paintSky(h, t) {
@@ -194,7 +271,7 @@ const Scenery = (() => {
     can.height = h;
     const ctx = can.getContext("2d");
     const img = ctx.createImageData(8, h);
-    const stops = SKY[0].map((_, i) => key(SKY.map((row) => toRgb(row[i])), t));
+    const stops = SKY[theme][0].map((_, i) => key(SKY[theme].map((row) => toRgb(row[i])), t));
     for (let y = 0; y < h; y++) {
       const f = Math.min(0.9999, y / h) * (stops.length - 1);
       const i = Math.floor(f);
@@ -231,6 +308,7 @@ const Scenery = (() => {
         Object.assign(set, { t, pal, sky: paintSky(h, t) });
         set.clouds = layers.clouds.map((b, i) => b.canvas(pal, set.clouds && set.clouds[i]));
         paint("sun")();
+        if (winter()) paint("moon")();
       },
       paint("far"), paint("mid"), paint("near"),
     ];
@@ -257,14 +335,17 @@ const Scenery = (() => {
    */
   function draw(ctx, w, h, camX, lift, floor, frame, t) {
     for (let x = 0; x < w; x += 8) ctx.drawImage(now.sky, x, 0);
-    if (t > 1.9) {
-      ctx.fillStyle = "#fff6dc";
-      STARS.forEach(([sx, sy, ph]) => {
-        if ((frame + ph) % 120 > 12 && sy < (t - 1.7) * 0.6) ctx.fillRect(Math.floor(sx * w), Math.floor(sy * h), 1, 1);
-      });
+    if (winter()) winterSky(ctx, w, h, camX, lift, floor, frame, t);
+    else {
+      if (t > 1.9) {
+        ctx.fillStyle = "#fff6dc";
+        STARS.forEach(([sx, sy, ph]) => {
+          if ((frame + ph) % 120 > 12 && sy < (t - 1.7) * 0.6) ctx.fillRect(Math.floor(sx * w), Math.floor(sy * h), 1, 1);
+        });
+      }
+      const sunY = Math.floor(floor - 126 + t * 26 + lift * 0.06);
+      ctx.drawImage(now.sun, Math.floor(w * 0.68 - camX * 0.012), sunY);
     }
-    const sunY = Math.floor(floor - 126 + t * 26 + lift * 0.06);
-    ctx.drawImage(now.sun, Math.floor(w * 0.68 - camX * 0.012), sunY);
     now.clouds.forEach((c, i) => {
       const span = w + 260;
       const px = ((i * 173 - camX * (0.03 + i * 0.012) - frame * (0.03 + i * 0.01)) % span + span) % span - 130;
@@ -282,8 +363,52 @@ const Scenery = (() => {
     ctx.fillStyle = rgb(T.shade);
     if (midY + 190 < h) ctx.fillRect(0, midY + 190, w, h);
     strip(ctx, now.near, camX * 0.5, nearY, w);
-    ctx.fillStyle = rgb(T.near);
+    ctx.fillStyle = rgb(winter() ? T.snowB : T.near);
     if (nearY + 84 < h) ctx.fillRect(0, nearY + 84, w, h);
+  }
+
+  // --- wigilijne niebo -----------------------------------------------------
+
+  let since = null; // klatka, w ktorej zapalila sie pierwsza gwiazdka
+  const star = (frame) => { since = frame; };
+  const starAt = (w, h) => ({ x: Math.round(w * 0.5), y: Math.round(h * 0.24) });
+
+  /** Pierwsza gwiazdka: rozblyska w pol sekundy, potem lekko pulsuje. */
+  function drawStar(ctx, x, y, age) {
+    const grow = Math.min(1, age / 26);
+    const beat = Math.sin(age * 0.09) * 1.6;
+    const long = Math.round(grow * (15 + beat));
+    const wide = Math.round(grow * (10 + beat));
+    if (grow <= 0) return;
+    ctx.fillStyle = "#8fb4ff";
+    for (let i = 0; i <= 5; i++) { const k = Math.round(grow * (6 - i)); ctx.fillRect(x - k, y - i, k * 2 + 1, 1); ctx.fillRect(x - k, y + i, k * 2 + 1, 1); }
+    ctx.fillStyle = "#fff0a0";
+    ctx.fillRect(x, y - long, 1, long * 2 + 1);
+    ctx.fillRect(x - wide, y, wide * 2 + 1, 1);
+    for (let i = 1; i < Math.round(grow * 6); i++) [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, b]) => ctx.fillRect(x + a * i, y + b * i, 1, 1));
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x - 2, y - 1, 5, 3);
+    ctx.fillRect(x - 1, y - 2, 3, 5);
+    ctx.fillRect(x, y - Math.round(long * 0.6), 1, Math.round(long * 1.2));
+  }
+
+  /** Niskie slonce, potem ksiezyc. Gwiazd nie ma ani jednej - az do finalu. */
+  function winterSky(ctx, w, h, camX, lift, floor, frame, t) {
+    if (t < 2.3) ctx.drawImage(now.sun, Math.floor(w * 0.68 - camX * 0.01), Math.floor(floor - 112 + t * 34 + lift * 0.06));
+    if (t > 1.5) ctx.drawImage(now.moon, Math.floor(w * 0.2 - camX * 0.004), Math.floor(18 + Math.max(0, 2.3 - t) * 70 + lift * 0.04));
+    if (since === null) return;
+    const age = frame - since;
+    const p = starAt(w, h);
+    // reszta gwiazd dolacza kolejno, od pierwszej na zewnatrz
+    STARS.forEach(([sx, sy, ph], i) => {
+      const x = Math.floor(sx * w);
+      const y = Math.floor(sy * h);
+      if (age < 70 + Math.hypot(x - p.x, y - p.y) * 0.9 || (frame + ph) % 120 < 12) return;
+      ctx.fillStyle = i % 5 ? "#dfe9ff" : "#fff6dc";
+      ctx.fillRect(x, y, 1, 1);
+      if (i % 7 === 0) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); }
+    });
+    drawStar(ctx, p.x, p.y, age);
   }
 
   function smoke(ctx, w, camX, farY, frame) {
@@ -301,5 +426,5 @@ const Scenery = (() => {
     });
   }
 
-  return { init, jobs, show, draw };
+  return { init, jobs, show, draw, star, starAt, drawStar };
 })();

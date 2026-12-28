@@ -6,7 +6,7 @@
 
 const Sound = (() => {
   let ac = null;
-  let master, musicBus, sfxBus, echoIn;
+  let master, musicBus, sfxBus, echoIn, bellMusic, bellSfx;
   let waves = null;
   let noiseLong, noiseShort;
   let muted = false;
@@ -88,6 +88,14 @@ const Sound = (() => {
     lp.connect(fb);
     fb.connect(d);
     lp.connect(musicBus);
+    // dzwoneczki przy sankach: z szumu zostaje sam metaliczny czubek pasma
+    [bellMusic, bellSfx] = [musicBus, sfxBus].map((bus) => {
+      const hp = ac.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 5200;
+      hp.connect(bus);
+      return hp;
+    });
     waves = { p12: pulse(0.125), p25: pulse(0.25), p50: pulse(0.5), tri: steppedTriangle() };
     noiseLong = lfsr(false);
     noiseShort = lfsr(true);
@@ -165,6 +173,12 @@ const Sound = (() => {
     src.stop(t0 + dur + 0.02);
   }
 
+  /** Jeden brzek pasa z dzwoneczkami. */
+  function jingle(at, vol, bus) {
+    noise(0.07, vol, { at, rate: 4.3, short: true, bus });
+    noise(0.035, vol * 0.7, { at, rate: 2, bus });
+  }
+
   // ======================= EFEKTY ==========================================
 
   const PENTA = ["E6", "G6", "A6", "C7", "D7", "E7", "G7", "A7"].map((n) => hz(midi(n)));
@@ -174,7 +188,14 @@ const Sound = (() => {
   const n = (name) => hz(midi(name));
   const SFX = {
     jump: () => tone("p50", sweep(270, 640, 0.13, 9), 0.2),
-    land: ({ hard }) => noise(hard ? 0.09 : 0.05, hard ? 0.3 : 0.14, { rate: 0.22 }),
+    // on = zimowe podloze; na osiedlu latem laduje sie tak samo na wszystkim
+    land: ({ hard, on }) => {
+      if (on === "lod") { noise(0.03, 0.16, { rate: 1.5 }); tone("p12", [[2100, 0.012], [1500, 0.018]], 0.06); }
+      else if (on === "kra") { noise(0.08, 0.2, { rate: 0.8, rateEnd: 0.3 }); tone("tri", sweep(190, 400, 0.07, 5), 0.34, { at: 0.02 }); }
+      else if (on === "rura") { noise(0.03, 0.16, { rate: 0.6 }); tone("tri", [[392, 0.025], [294, 0.08]], 0.32, { decay: 0.07 }); }
+      else if (on) noise(hard ? 0.11 : 0.08, hard ? 0.34 : 0.2, { rate: 0.55, rateEnd: 0.24 });
+      else noise(hard ? 0.09 : 0.05, hard ? 0.3 : 0.14, { rate: 0.22 });
+    },
     skid: () => noise(0.09, 0.13, { rate: 0.9, rateEnd: 0.5 }),
     bonk: () => tone("tri", sweep(210, 90, 0.08, 5), 0.5),
     cap: () => {
@@ -243,6 +264,65 @@ const Sound = (() => {
     count: () => tone("p12", [[1240, 0.02]], 0.09),
     chirp: () => [0, 0.08].forEach((at) => tone("p12", sweep(2500, 3300, 0.045, 4), 0.045, { at })),
     bark: () => [0, 0.16].forEach((at) => { tone("p12", sweep(520, 330, 0.07, 4), 0.14, { at }); noise(0.05, 0.08, { at, rate: 0.5 }); }),
+    // --- zima
+    vendor: () => tone("p12", [[147, 0.06], [175, 0.05], [131, 0.06], [196, 0.08], [165, 0.05], [123, 0.1]], 0.28),
+    toss: () => tone("tri", [...sweep(260, 720, 0.26, 10), ...sweep(720, 300, 0.3, 10)], 0.36),
+    bul: () => [0, 0.07, 0.17].forEach((at, i) => tone("tri", sweep(240 + i * 90, 620 + i * 160, 0.05, 5), 0.5, { at })),
+    splash: () => {
+      noise(0.32, 0.42, { rate: 0.9, rateEnd: 0.22 });
+      noise(0.5, 0.16, { at: 0.08, rate: 0.5, rateEnd: 0.15 });
+      tone("tri", sweep(420, 70, 0.22, 9), 0.5);
+      [0.34, 0.42, 0.53].forEach((at, i) => tone("tri", sweep(260 + i * 80, 560 + i * 120, 0.05, 4), 0.34, { at }));
+    },
+    star: () => {
+      ["G5", "C6", "E6", "G6", "C7", "E7"].forEach((nn, i) => [sfxBus, echoIn].forEach((bus) => tone("p12", [[n(nn), 0.3]], 0.15 - i * 0.008, { at: i * 0.085, decay: 0.27, bus })));
+      const shine = Array.from({ length: 22 }, (_, i) => [n(i % 2 ? "G7" : "E7"), 0.045]);
+      tone("p50", shine, 0.055, { at: 0.56, attack: 0.1, decay: 0.8 });
+      tone("tri", [[n("C5"), 1.1]], 0.3, { at: 0.5, decay: 1 });
+    },
+    gift: () => {
+      noise(0.11, 0.32, { rate: 1.5, rateEnd: 0.45 });
+      tone("tri", sweep(300, 120, 0.09, 5), 0.36);
+      ["G5", "C6", "E6", "G6"].forEach((nn, i) => tone("p25", [[n(nn), 0.05]], 0.14, { at: 0.05 + i * 0.04, decay: 0.03 }));
+    },
+    caw: () => [0, 0.17].forEach((at) => {
+      tone("p12", Array.from({ length: 10 }, (_, i) => [(i % 2 ? 430 : 560) - i * 9, 0.013]), 0.2, { at });
+      noise(0.1, 0.1, { at, rate: 0.7 });
+    }),
+    sled: () => {
+      noise(0.5, 0.22, { rate: 0.35, rateEnd: 1.2, attack: 0.12 });
+      tone("p50", sweep(300, 900, 0.34, 14), 0.13);
+      [0, 0.09, 0.18, 0.27, 0.36].forEach((at) => jingle(at, 0.5, bellSfx));
+    },
+    glide: () => noise(0.2, 0.05, { rate: 0.52, rateEnd: 0.4, attack: 0.06 }),
+    drift: () => {
+      noise(0.3, 0.55, { rate: 0.34, rateEnd: 0.08 });
+      noise(0.5, 0.2, { at: 0.08, rate: 0.16, rateEnd: 0.06 });
+      tone("tri", sweep(190, 50, 0.26, 10), 0.7);
+    },
+    crack: () => {
+      noise(0.02, 0.3, { rate: 1.9 });
+      noise(0.02, 0.22, { at: 0.05, rate: 1.5 });
+      tone("p12", [[3100, 0.012], [2500, 0.012], [3700, 0.015]], 0.1);
+    },
+    shatter: () => {
+      noise(0.1, 0.26, { rate: 2, rateEnd: 1.2 });
+      [3100, 3900, 2600, 4400, 3500].forEach((f, i) => tone("p12", [[f, 0.025]], 0.08, { at: 0.01 + i * 0.028, decay: 0.02 }));
+    },
+    throw: () => { noise(0.17, 0.15, { rate: 0.35, rateEnd: 1.2, attack: 0.05 }); tone("p50", sweep(420, 760, 0.11, 7), 0.08); },
+    splat: () => { noise(0.08, 0.38, { rate: 0.4, rateEnd: 0.16 }); tone("tri", sweep(230, 90, 0.07, 5), 0.42); },
+    snowman: () => {
+      noise(0.2, 0.46, { rate: 0.42, rateEnd: 0.12 });
+      tone("p25", sweep(560, 150, 0.15, 9), 0.2);
+      tone("p50", [[n("E5"), 0.04], [n("B5"), 0.06]], 0.1, { at: 0.17 });
+    },
+    steam: () => { noise(0.55, 0.17, { rate: 1.1, rateEnd: 2, attack: 0.06 }); tone("tri", sweep(180, 520, 0.4, 16), 0.16); },
+    purr: () => [0, 0.36].forEach((at) => tone("p25", Array.from({ length: 13 }, (_, i) => [i % 2 ? 98 : 131, 0.022]), 0.15, { at, attack: 0.05, decay: 0.12 })),
+    hoho: () => [0, 0.21, 0.44].forEach((at, i) => {
+      const f = n(i < 2 ? "G3" : "E3");
+      tone("p25", [[f * 1.07, 0.04], [f, 0.1]], 0.26, { at, decay: 0.05 });
+      jingle(at, 0.24, bellSfx);
+    }),
     timeout: () => {
       [["E5", 0], ["D#5", 0.24], ["D5", 0.48], ["C#5", 0.72]].forEach(([nn, at], i) => {
         tone("p50", [[n(nn), i === 3 ? 0.8 : 0.2]], 0.2, { at, decay: i === 3 ? 0.6 : 0.06 });
@@ -282,7 +362,38 @@ const Sound = (() => {
         D5:3 D5:1 G5:2 B5:2 D6:4 B5:4 | G#5:2 B5:2 E6:4 D6:2 B5:2 G#5:4`,
     REST8: "-:16 | -:16 | -:16 | -:16 | -:16 | -:16 | -:16 | -:16",
   };
+  // Zima ma wlasny temat w e-moll, a na zjazd i final sa dwie melodie, ktore
+  // znaja wszyscy: "Jingle Bells" (1857) i "Cicha noc" (1818).
+  const ZIMA = {
+    A: `E5:3 B5:3 A5:2 G5:2 F#5:2 G5:4 | A5:3 C6:3 B5:2 A5:2 G5:2 A5:4
+        D5:3 A5:3 G5:2 F#5:2 E5:2 F#5:4 | G5:3 B5:3 D6:2 B5:6 -:2
+        C5:3 G5:3 F#5:2 E5:2 D5:2 E5:4 | A5:3 C6:3 B5:2 A5:2 G5:2 E5:4
+        D#5:2 F#5:2 B5:4 A5:2 F#5:2 D#5:2 F#5:2 | E5:6 -:2 E5:2 F#5:2 G5:2 A5:2`,
+    B: `E5:2 G5:2 C6:4 C6:2 B5:2 G5:4 | F#5:2 A5:2 D6:4 D6:2 C6:2 A5:4
+        B5:3 D6:3 B5:2 G5:4 A5:2 B5:2 | B5:6 G5:2 E5:6 -:2
+        E5:2 G5:2 C6:4 E6:4 C6:4 | D6:3 C6:1 A5:4 F#5:4 A5:4
+        G5:2 B5:2 D6:4 B5:2 A5:2 G5:4 | F#5:2 B5:2 D#6:4 F#5:2 A5:2 B5:4`,
+    C: `C6:6 B5:2 A5:4 E5:4 | B5:6 A5:2 G5:4 E5:4
+        C6:3 B5:3 A5:2 E6:4 C6:4 | B5:12 -:4
+        G5:3 C6:3 D6:2 E6:4 C6:4 | D6:3 B5:3 A5:2 G5:4 B5:4
+        A5:2 C6:2 E6:4 C6:2 A5:2 E5:4 | D#5:2 F#5:2 B5:4 D#6:2 B5:2 F#5:2 D#5:2`,
+  };
+  const SANKI = `B5:2 B5:2 B5:4 | B5:2 B5:2 B5:4 | B5:2 D6:2 G5:3 A5:1 | B5:8
+        C6:2 C6:2 C6:3 C6:1 | C6:2 B5:2 B5:2 B5:1 B5:1 | B5:2 A5:2 A5:2 B5:2 | A5:4 D6:4
+        B5:2 B5:2 B5:4 | B5:2 B5:2 B5:4 | B5:2 D6:2 G5:3 A5:1 | B5:8
+        C6:2 C6:2 C6:3 C6:1 | C6:2 B5:2 B5:2 B5:1 B5:1 | D6:2 D6:2 C6:2 A5:2 | G5:8`;
+  const KOLEDA = `G5:6 A5:2 G5:4 | E5:12 | G5:6 A5:2 G5:4 | E5:12
+        D6:8 D6:4 | B5:12 | C6:8 C6:4 | G5:12
+        A5:8 A5:4 | C6:6 B5:2 A5:4 | G5:6 A5:2 G5:4 | E5:12
+        A5:8 A5:4 | C6:6 B5:2 A5:4 | G5:6 A5:2 G5:4 | E5:12
+        D6:8 D6:4 | F6:6 D6:2 B5:4 | C6:12 | E6:12
+        C6:4 G5:4 E5:4 | G5:6 F5:2 D5:4 | C5:12 | -:12`;
   const CHORDS = {
+    zimaA: ["Em", "Am", "D", "G", "C", "Am", "B", "Em"],
+    zimaB: ["C", "D", "G", "Em", "C", "D", "G", "B"],
+    zimaC: ["Am", "Em", "Am", "Em", "C", "G", "Am", "B"],
+    sanki: ["G", "G", "G", "G", "C", "G", "A", "D", "G", "G", "G", "G", "C", "G", "D", "G"],
+    koleda: ["C", "C", "C", "C", "G", "G", "C", "C", "F", "F", "C", "C", "F", "F", "C", "C", "G", "G", "C", "C", "C", "G", "C", "C"],
     A: ["Am", "F", "C", "G", "Am", "F", "G", "E"],
     B: ["F", "G", "Am", "Am", "F", "G", "C", "E"],
     C: ["Dm", "Am", "Dm", "Am", "F", "C", "G", "E"],
@@ -290,6 +401,7 @@ const Sound = (() => {
   };
   const TRIAD = {
     Am: ["A", "C", "E"], F: ["F", "A", "C"], C: ["C", "E", "G"], G: ["G", "B", "D"], E: ["E", "G#", "B"], Dm: ["D", "F", "A"],
+    Em: ["E", "G", "B"], D: ["D", "F#", "A"], A: ["A", "C#", "E"], B: ["B", "D#", "F#"],
   };
   const LULLABY = `E5:4 G5:4 C6:6 B5:2 | B5:4 G5:4 D5:8 | C5:4 E5:4 A5:6 G5:2 | A5:4 F5:4 C5:8
         E5:4 G5:4 C6:6 D6:2 | C6:4 A5:4 F5:6 A5:2 | G5:4 B5:4 D6:4 B5:4 | C6:12 -:4`;
@@ -318,8 +430,11 @@ const Sound = (() => {
     return out;
   }
 
-  /** Sklada z sekcji pelna partyture: lista zdarzen na kazda szesnastke. */
-  function arrange(sections) {
+  /**
+   * Sklada z sekcji pelna partyture: lista zdarzen na kazda szesnastke.
+   * size = dlugosc taktu: 16 to zwykle 4/4, 12 to walc, 8 to polka.
+   */
+  function arrange(sections, size = 16) {
     const steps = [];
     const at = (i) => steps[i] || (steps[i] = []);
     let base = 0;
@@ -328,43 +443,46 @@ const Sound = (() => {
       lead.notes.forEach((nt) => {
         at(base + nt.step).push({ ch: "lead", m: nt.m, len: nt.len, wave: sec.wave || "p25", vol: sec.leadVol === undefined ? 0.26 : sec.leadVol });
         if (sec.harmony) {
-          const tri = voicing(sec.chords[Math.floor(nt.step / 16)], 4);
+          const tri = voicing(sec.chords[Math.floor(nt.step / size)], 4);
           const below = tri.concat(tri.map((x) => x - 12), tri.map((x) => x + 12)).filter((x) => x < nt.m - 2).sort((a, b) => b - a)[0];
           if (below) at(base + nt.step).push({ ch: "harm", m: below, len: nt.len, wave: "p50", vol: 0.1 });
         }
       });
       sec.chords.forEach((chord, bar) => {
-        const b0 = base + bar * 16;
-        const tri = voicing(chord, 4);
-        const root = midi(TRIAD[chord][0] + "2") + (["C", "Dm", "E"].includes(chord) ? 0 : 0);
+        const b0 = base + bar * size;
+        const deep = chord === "B"; // najwyzszy akord schodzi o oktawe, zeby nie wchodzic w melodie
+        const tri = voicing(chord, deep ? 3 : 4);
+        const root = midi(TRIAD[chord][0] + (deep ? "1" : "2"));
         if (sec.arp) {
-          const pat = sec.arp === "slow" ? [0, 1, 2, 1] : [0, 1, 2, 3, 2, 1, 2, 3];
+          const pat = sec.arp !== "slow" ? [0, 1, 2, 3, 2, 1, 2, 3] : size === 12 ? [0, 1, 2, 3, 2, 1] : [0, 1, 2, 1];
           const stride = sec.arp === "slow" ? 2 : 1;
-          for (let i = 0; i < 16; i += stride) {
+          for (let i = 0; i < size; i += stride) {
             const k = pat[(i / stride) % pat.length];
             at(b0 + i).push({ ch: "arp", m: k === 3 ? tri[0] + 12 : tri[k], len: stride * 0.8, wave: "p12", vol: sec.arpVol || 0.085 });
           }
         }
         if (sec.bass === "disco") {
-          for (let i = 0; i < 16; i += 2) at(b0 + i).push({ ch: "bass", m: root + (i % 4 ? 24 : 12), len: 1.7, wave: "tri", vol: 0.5 });
+          for (let i = 0; i < size; i += 2) at(b0 + i).push({ ch: "bass", m: root + (i % 4 ? 24 : 12), len: 1.7, wave: "tri", vol: 0.5 });
         } else if (sec.bass === "sync") {
           [[0, 3, 12], [3, 3, 12], [6, 2, 24], [8, 3, 12], [11, 3, 19], [14, 2, 24]].forEach(([i, len, up]) => at(b0 + i).push({ ch: "bass", m: root + up, len: len * 0.85, wave: "tri", vol: 0.5 }));
         } else if (sec.bass === "long") {
           at(b0).push({ ch: "bass", m: root + 12, len: 7.5, wave: "tri", vol: 0.42 });
-          at(b0 + 8).push({ ch: "bass", m: root + 19, len: 7.5, wave: "tri", vol: 0.36 });
+          at(b0 + 8).push({ ch: "bass", m: root + 19, len: size - 8.5, wave: "tri", vol: 0.36 });
         }
         if (sec.drums) {
-          for (let i = 0; i < 16; i++) {
+          for (let i = 0; i < size; i++) {
             const last = bar === sec.chords.length - 1 && sec.fill;
             if (sec.drums === "full" && i % 4 === 0) at(b0 + i).push({ ch: "kick" });
             if (sec.drums !== "hat" && i % 8 === 4) at(b0 + i).push({ ch: "snare", vol: 0.3 });
             if (i % 4 === 2) at(b0 + i).push({ ch: "hat", vol: sec.drums === "hat" ? 0.07 : 0.15, len: 0.07 });
             else if (i % 2 === 1 && sec.drums === "full") at(b0 + i).push({ ch: "hat", vol: 0.045, len: 0.03 });
-            if (last && i >= 12) at(b0 + i).push({ ch: "snare", vol: 0.16 + (i - 12) * 0.05 });
+            if (last && i >= size - 4) at(b0 + i).push({ ch: "snare", vol: 0.16 + (i - size + 4) * 0.05 });
           }
         }
+        // bells = co ile szesnastek brzecza dzwoneczki; mocniej na raz
+        if (sec.bells) for (let i = 0; i < size; i += sec.bells) at(b0 + i).push({ ch: "bell", vol: i % (sec.bells * 2) ? 0.17 : 0.32 });
       });
-      base += sec.chords.length * 16;
+      base += sec.chords.length * size;
     });
     for (let i = 0; i < base; i++) at(i);
     return { steps, length: base };
@@ -395,6 +513,30 @@ const Sound = (() => {
       loopFrom: 0,
       ...arrange([{ lead: LULLABY, chords: CHORDS.L, arp: "slow", arpVol: 0.075, bass: "long", drums: null, leadVol: 0.17, wave: "p12" }]),
     }),
+    zima: () => ({
+      bpm: 152,
+      loopFrom: 32,
+      ...arrange([
+        { lead: "-:16 | -:8 B4:2 D#5:2 F#5:4", chords: ["Em", "B"], arp: "fast", bass: "disco", drums: "full", bells: 2 },
+        { lead: ZIMA.A, chords: CHORDS.zimaA, arp: "fast", bass: "disco", drums: "full", fill: true, bells: 2 },
+        { lead: ZIMA.B, chords: CHORDS.zimaB, arp: "slow", bass: "sync", drums: "full", fill: true, harmony: true, bells: 2 },
+        { lead: ZIMA.A, chords: CHORDS.zimaA, arp: "fast", bass: "disco", drums: "full", fill: true, harmony: true, bells: 2 },
+        { lead: ZIMA.C, chords: CHORDS.zimaC, arp: "slow", bass: "sync", drums: "half", fill: true, wave: "p50", leadVol: 0.2, harmony: true, bells: 4 },
+      ]),
+    }),
+    sanki: () => ({
+      bpm: 108,
+      loopFrom: 0,
+      ...arrange([
+        { lead: SANKI, chords: CHORDS.sanki, arp: null, bass: "disco", drums: "full", fill: true, bells: 1, harmony: true },
+        { lead: SANKI, chords: CHORDS.sanki, arp: "fast", arpVol: 0.06, bass: "disco", drums: "full", fill: true, bells: 1, harmony: true, wave: "p50", leadVol: 0.2 },
+      ], 8),
+    }),
+    koleda: () => ({
+      bpm: 92,
+      loopFrom: 0,
+      ...arrange([{ lead: KOLEDA, chords: CHORDS.koleda, arp: "slow", arpVol: 0.075, bass: "long", drums: null, leadVol: 0.17, wave: "p12", harmony: true, bells: 4 }], 12),
+    }),
   };
 
   const built = {};
@@ -415,6 +557,8 @@ const Sound = (() => {
       tone("tri", sweep(260, 130, 0.06, 4), 0.3, { at: delta, bus: musicBus });
     } else if (ev.ch === "hat") {
       noise(ev.len, ev.vol, { at: delta, rate: 1.9, bus: musicBus });
+    } else if (ev.ch === "bell") {
+      jingle(delta, ev.vol, bellMusic);
     } else {
       voice(ev, when, ev.len * stepDur);
     }

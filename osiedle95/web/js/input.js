@@ -9,7 +9,7 @@
 const Input = (() => {
   const held = { left: false, right: false, jump: false, yo: false };
   const keys = { left: false, right: false, jump: false, yo: false };
-  const pad = { left: false, right: false, jump: false, yo: false, start: false, any: false };
+  const pad = { left: false, right: false, jump: false, yo: false, start: false, prev: false, next: false, any: false };
   const touches = new Map(); // id -> { x, y, zone }
   let jumpEdge = false;
   let yoEdge = false;
@@ -131,7 +131,13 @@ const Input = (() => {
     }
     const b = (i) => !!(g.buttons[i] && g.buttons[i].pressed);
     const ax = g.axes[0] || 0;
+    const ay = g.axes[1] || 0;
     const next = { left: ax < -0.35 || b(14), right: ax > 0.35 || b(15), jump: b(0) || b(3), yo: b(1) || b(2), start: b(9) };
+    // galka albo krzyzak w dowolna strone chodzi tez po guzikach menu
+    next.prev = next.left || ay < -0.5 || b(12);
+    next.next = next.right || ay > 0.5 || b(13);
+    if (next.prev && !pad.prev && onKey) onKey("ArrowLeft");
+    if (next.next && !pad.next && onKey) onKey("ArrowRight");
     if (next.jump && !pad.jump) { jumpEdge = true; if (onKey) onKey("PadA"); }
     if (next.yo && !pad.yo) yoEdge = true;
     if (next.start && !pad.start && onKey) onKey("Escape");

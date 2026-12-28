@@ -65,6 +65,11 @@ const Gfx = (() => {
     ["Z", "glassD", "#3a5f9c"],
     ["L", "lampL", "#fff0a0"],
     ["Q", "navy", "#1c1550"],
+    // zima: snieg w swietle, w polcieniu i w cieniu, na koncu lod
+    ["6", "snow", "#f2f7ff"],
+    ["7", "snowB", "#c2d8f6"],
+    ["8", "snowD", "#86a9dc"],
+    ["9", "ice", "#aee6ff"],
   ];
 
   const C = {};

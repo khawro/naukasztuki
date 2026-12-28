@@ -9,6 +9,9 @@ const Ui = (() => {
   const col = (c) => Gfx.HEX[c];
   const K = "#130a24";
 
+  let info = null;            // opis biezacej planszy: teksty, skarby, zegar
+  const use = (i) => { info = i; };
+
   let hits = [];              // aktywne pola menu: { id, x, y, w, h }
   const bumps = { caps: 0, hp: 0, tr: 0, clock: 0 };
   const bump = (k) => { bumps[k] = 10; };
@@ -32,13 +35,11 @@ const Ui = (() => {
   // ======================= HUD =============================================
 
   function clockText(clock) {
-    const total = Math.max(0, Math.ceil(clock / 60));
-    const sec = World.SECONDS - total;
-    const mm = 56 + Math.floor(sec / 60);
-    return mm >= 60 ? "19:00:00" : `18:${mm}:${String(sec % 60).padStart(2, "0")}`;
+    const sec = World.SECONDS - Math.max(0, Math.ceil(clock / 60));
+    if (sec >= World.SECONDS) return info.clock.end;
+    const m = info.clock.from + Math.floor(sec / 60);
+    return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
   }
-
-  const TREASURES = ["tape", "cart", "floppy"];
 
   function hud(ctx, w, frame) {
     const W = Stage.w;
@@ -52,7 +53,7 @@ const Ui = (() => {
       View.sprite(ctx, on ? "heart" : "heart.empty", x + i * 11, y + hop + beat, false, "ui.0");
     }
     const cx = x + World.MAX_HP * 11 + 9;
-    View.sprite(ctx, bumps.caps > 6 ? "cap.b" : "cap.a", cx, y + 4 - (bumps.caps > 5 ? 1 : 0), false, "ui.0");
+    View.sprite(ctx, View.look.coin + (bumps.caps > 6 ? ".b" : ".a"), cx, y + 4 - (bumps.caps > 5 ? 1 : 0), false, "ui.0");
     text(ctx, "×" + w.stats.caps, cx + 7, y, { color: bumps.caps > 4 ? C.yellow : C.white });
 
     // zegarek elektroniczny z melodyjka
@@ -67,7 +68,7 @@ const Ui = (() => {
     // skarby i pauza
     const px = Input.btn.pause.x;
     const tx = px - 14 - 3 * 18;
-    TREASURES.forEach((name, i) => {
+    info.loot.forEach(([name], i) => {
       const got = w.stats.treasures[i];
       const sx = tx + i * 18 + 8;
       const sy = y + 4 - (bumps.tr > 5 && got ? 1 : 0);
@@ -241,7 +242,7 @@ const Ui = (() => {
       ctx.drawImage(b.cv, bx - 17, by - 16);
       ctx.drawImage(c.cv, bx - 1, by - 16);
     }
-    if (t > 52) text(ctx, "ZDĄŻ NA DOBRANOCKĘ!", cx, y + 39, { align: 0.5, color: C.white });
+    if (t > 52) text(ctx, info.goal, cx, y + 39, { align: 0.5, color: C.white });
     if (t > 70) {
       const msg = Input.touchUi ? "DOTKNIJ, ABY ZACZĄĆ" : "NACIŚNIJ SPACJĘ";
       if (t % 60 < 42) text(ctx, msg, cx, H - 34, { align: 0.5, color: C.yellow });
@@ -252,11 +253,11 @@ const Ui = (() => {
   const YEAR = [C.white, C.white, C.lampL, C.yellow, C.yellow, C.amber, C.orange];
 
   /** Wielki napis na srodku na chwile (START, HURA, SZYBCIEJ). */
-  function shout(ctx, s, t, life, color = C.yellow) {
+  function shout(ctx, s, t, life, color = C.yellow, at = 0.3) {
     const W = Stage.w;
     const scale = s.length * 24 < W - 40 ? 3 : 2;
     const k = t < 8 ? (8 - t) * (W / 9) : t > life - 8 ? -(t - life + 8) * (W / 9) : 0;
-    bigWord(ctx, s, W / 2 + k, Math.round(Stage.h * 0.3), scale, 200 + t, 0.6, color === C.red ? [C.white, C.lampL, C.yellow, C.orange, C.red, C.red, C.redD] : undefined);
+    bigWord(ctx, s, W / 2 + k, Math.round(Stage.h * at), scale, 200 + t, 0.6, color === C.red ? [C.white, C.lampL, C.yellow, C.orange, C.red, C.red, C.redD] : undefined);
   }
 
   /** Pasek z nazwa znalezionego skarbu. */
@@ -278,23 +279,27 @@ const Ui = (() => {
     ctx.fillRect(0, 0, Stage.w, Stage.h);
   }
 
-  function menu(ctx, heading, items, t) {
+  /** Guzik z napisem; zapamietuje swoje pole dla hit(). */
+  function button(ctx, id, label, x, y, w, h, hot) {
+    panel(ctx, x, y, w, h, hot ? C.magenta : C.violetD, hot ? C.pink : C.violet);
+    text(ctx, label, x + w / 2, y + Math.round((h - 6) / 2), { align: 0.5, color: hot ? C.white : C.lilacL });
+    hits.push({ id, x: x - 2, y: y - 2, w: w + 4, h: h + 4 });
+  }
+
+  function menu(ctx, heading, items, t, sel) {
     const W = Stage.w;
     const H = Stage.h;
     dim(ctx, 0.62);
     const bw = 172;
-    const bh = 24;
+    const bh = 22;
     const gap = 4;
     const total = items.length * (bh + gap) + 30;
-    let y = Math.round((H - total) / 2);
-    bigWord(ctx, heading, W / 2, y, 3, 200 + t, 1);
-    y += 34;
+    let y = Math.max(8, Math.round((H - total) / 2) + 2);
+    bigWord(ctx, heading, W / 2, y, 2, 200 + t, 1);
+    y += 25;
     hits = [];
-    items.forEach(([id, label, hot]) => {
-      const x = Math.round((W - bw) / 2);
-      panel(ctx, x, y, bw, bh, hot ? C.magenta : C.violetD, hot ? C.pink : C.violet);
-      text(ctx, label, W / 2, y + 9, { align: 0.5, color: hot ? C.white : C.lilacL });
-      hits.push({ id, x: x - 4, y: y - 2, w: bw + 8, h: bh + 4 });
+    items.forEach(([id, label], i) => {
+      button(ctx, id, label, Math.round((W - bw) / 2), y, bw, bh, i === sel);
       y += bh + gap;
     });
   }
@@ -304,16 +309,112 @@ const Ui = (() => {
     return h ? h.id : null;
   }
 
+  // ======================= WYBOR PLANSZY ===================================
+
+  const PIC = { w: 150, h: 62 };
+  const pictures = {};
+
+  /** Niebo w pasach z rastrem na granicach. */
+  function bands(b, colors, h) {
+    const step = h / colors.length;
+    colors.forEach((c, i) => {
+      const y = Math.round(i * step);
+      b.rect(0, y, b.w, Math.ceil(step) + 1, c);
+      if (i) b.dither(0, y - 3, b.w, 3, c, 0.35).dither(0, y, b.w, 3, colors[i - 1], 0.35);
+    });
+  }
+  const put = (b, name, x, y, flip) => { const q = Sprites.sheet[name]; b.blit(q.bmp, flip ? x - (q.bmp.w - q.ox) : x - q.ox, y - q.oy, flip); };
+
+  const PAINT = {
+    /** Wrzesniowy wieczor: Kuba, jojo i golab na trawniku. */
+    dobranocka(b) {
+      bands(b, [C.violetD, C.purple, C.magenta, C.pink, C.orange, C.amber], 48);
+      b.disc(112, 34, 11, C.yellow).disc(112, 34, 9, C.lampL);
+      const r = Props.rand(12);
+      [[2, 22, 34], [40, 30, 26], [70, 18, 40], [128, 24, 30]].forEach(([x, y, w]) => {
+        b.rect(x, y, w, 60, C.purpleD).rect(x, y, w, 1, C.lilac).rect(x + w, y + 2, 3, 60, C.ink2);
+        for (let j = y + 4; j < 48; j += 6) for (let i = x + 3; i < x + w - 3; i += 6) b.rect(i, j, 3, 3, r() < 0.5 ? C.yellow : C.violetD);
+      });
+      b.rect(0, 49, PIC.w, 13, C.earth).rect(0, 48, PIC.w, 3, C.green).rect(0, 48, PIC.w, 1, C.lime).rect(0, 51, PIC.w, 1, C.greenD);
+      put(b, "hero.throw", 42, 48);
+      for (let x = 53; x < 88; x++) b.px(x, 39 + (x % 9 === 0 ? 1 : 0), C.white);
+      put(b, "yoyo", 90, 39);
+      put(b, "pigeon.walk1", 108, 48, true);
+      [[62, 26], [76, 22], [90, 26]].forEach(([x, y]) => put(b, "cap.a", x, y));
+    },
+    /** Wigilia: sanki, swierki i pierwsza gwiazdka. */
+    gwiazdka(b) {
+      bands(b, [C.navy, C.blueD, C.violet, C.lilac, C.pink], 58);
+      const star = (x, y, n) => { b.rect(x - n, y, n * 2 + 1, 1, C.lampL).rect(x, y - n, 1, n * 2 + 1, C.lampL).rect(x - 1, y - 1, 3, 3, C.white); };
+      star(118, 13, 8);
+      const r = Props.rand(8);
+      [[92, 32, 24], [122, 28, 26]].forEach(([x, y, w]) => {
+        b.rect(x, y, w, 40, C.purpleD).rect(x - 1, y - 2, w + 2, 3, C.snow);
+        for (let j = y + 5; j < 52; j += 6) for (let i = x + 3; i < x + w - 3; i += 6) b.rect(i, j, 3, 3, r() < 0.6 ? C.yellow : C.violetD);
+      });
+      const top = (x) => Math.round(38 + 15 * (0.5 - 0.5 * Math.cos((Math.min(150, x + 14) / 150) * Math.PI)));
+      const tree = (h, x, seed) => { const s = Zima.spruce(h, { seed, lights: true, star: seed === 3 }); b.blit(s, x, top(x + (s.w >> 1)) - s.h + 3); };
+      tree(44, 2, 3);
+      tree(30, 62, 6);
+      for (let x = 0; x < PIC.w; x++) { const y = top(x); b.rect(x, y, 1, 62, C.snow).rect(x, y + 5, 1, 62, C.snowB).rect(x, y + 11, 1, 62, C.snowD); if (x % 2) b.px(x, y + 4, C.snowB).px(x, y + 10, C.snowD); }
+      put(b, "sanki.d1", 48, top(48) + 1);
+      put(b, "karp.a", 40, top(48) - 12);
+      [[70, 26], [84, 27], [98, 31]].forEach(([x, y]) => put(b, "piernik.a", x, y));
+      const m = Zima.snowman("garnek");
+      b.blit(m, 112, top(126) - m.h + 1);
+      for (let i = 0; i < 34; i++) b.px(Math.floor(r() * PIC.w), Math.floor(r() * 50), C.white);
+    },
+  };
+
+  function picture(id) {
+    if (!pictures[id]) {
+      const b = new Bmp(PIC.w, PIC.h);
+      PAINT[id](b);
+      pictures[id] = b.canvas(Gfx.BASE);
+    }
+    return pictures[id];
+  }
+
+  function select(ctx, t, list, sel) {
+    const W = Stage.w;
+    const H = Stage.h;
+    dim(ctx, Math.min(0.6, t / 20));
+    const l = Math.max(6, Stage.inset.l);
+    const r = Math.max(6, Stage.inset.r);
+    const gap = 10;
+    const cw = Math.min(PIC.w + 8, Math.floor((W - l - r - gap) / 2));
+    const ch = 104;
+    const mid = (l + W - r) / 2;
+    const y0 = Math.round((H - ch) / 2) + 8;
+    bigWord(ctx, "WYBIERZ PLANSZĘ", mid, Math.max(8, y0 - 27), 2, 200 + t, 0.7);
+    hits = [];
+    list.forEach(({ info: lvl, best }, i) => {
+      const hot = i === sel && !Input.touchUi;
+      const rise = Math.max(0, 14 - t + i * 4) * 9;
+      const x = Math.round(mid + (i - 1) * (cw + gap) + gap / 2);
+      const y = y0 + rise + (hot ? Math.round(Math.sin(t * 0.09)) - 1 : 0);
+      rect(ctx, x + 3, y + 3, cw, ch, "rgba(19,10,36,.6)");
+      panel(ctx, x, y, cw, ch, hot ? C.magenta : C.violetD, hot ? C.pink : C.violet);
+      const pw = cw - 8;
+      rect(ctx, x + 3, y + 3, pw + 2, PIC.h + 2, K);
+      ctx.drawImage(picture(lvl.id), (PIC.w - pw) >> 1, 0, pw, PIC.h, x + 4, y + 4, pw, PIC.h);
+      // numer na okraglej plakietce, jak na kartridzu
+      rect(ctx, x + 5, y + 5, 15, 13, K);
+      rect(ctx, x + 6, y + 6, 13, 11, C.yellow);
+      text(ctx, String(i + 1), x + 12.5, y + 9, { align: 0.5, color: C.ink, outline: 0 });
+      text(ctx, lvl.name, x + cw / 2, y + 74, { align: 0.5, color: C.white });
+      const line = best ? `REKORD: OCENA ${best.grade}  PUNKTY ${best.score}` : i ? "NOWA PLANSZA!" : "OD TEGO SIĘ ZACZYNA";
+      text(ctx, line, x + cw / 2, y + 89, { align: 0.5, kind: "micro", outline: 0, color: best ? C.lilacL : t % 40 < 28 || !i ? C.yellow : C.orange });
+      hits.push({ id: "plansza" + i, x: x - 4, y: y - 6, w: cw + 8, h: ch + 12 });
+    });
+    if (H - (y0 + ch) > 14) text(ctx, Input.touchUi ? "DOTKNIJ PLANSZY, ŻEBY ZAGRAĆ" : "◀ ▶ WYBÓR    SPACJA: GRAJ", mid, Math.min(H - 12, y0 + ch + 9), { align: 0.5, kind: "micro", color: C.lilacL });
+  }
+
   // ======================= DZIENNICZEK =====================================
 
   const GRADES = { 1: "NIEDOST.", 2: "MIERNY", 3: "DOSTAT.", 4: "DOBRY", 5: "B. DOBRY", 6: "CELUJĄCY" };
-  const NOTES = {
-    6: "WZÓR DLA CAŁEGO OSIEDLA!", 5: "BRAWO! PRAWIE BEZ ZARZUTU.", 4: "ŁADNIE, ALE STAĆ CIĘ NA WIĘCEJ.",
-    3: "ZDĄŻYŁ. RESZTA DO POPRAWY.", 2: "SPODNIE DO PRANIA.",
-  };
 
-  /** Zwraca true, gdy wszystkie wiersze juz weszly. */
-  function report(ctx, t, res) {
+  function report(ctx, t, res, buttons, sel) {
     const W = Stage.w;
     const H = Stage.h;
     const { l, r } = Stage.inset;
@@ -333,7 +434,7 @@ const Ui = (() => {
     text(ctx, "KUBA, KLASA 3B", x + 28, y + 19, { color: C.gray, outline: 0, kind: "micro" });
 
     const rows = [
-      ["KAPSLE", (k) => `${Math.round(res.caps * k)}/${res.capTotal}`],
+      [info.coin, (k) => `${Math.round(res.caps * k)}/${res.capTotal}`],
       ["SKARBY", null],
       ["GODZINA", () => clockText(res.clock)],
       ["WPADKI", () => String(res.deaths)],
@@ -347,7 +448,7 @@ const Ui = (() => {
       const k = Math.min(1, age / 18);
       text(ctx, label, x + 28, ry, { color: C.violetD, outline: 0 });
       if (value) text(ctx, value(k), right - 8, ry, { color: C.redD, outline: 0, align: 1 });
-      else TREASURES.forEach((name, n) => {
+      else info.loot.forEach(([name], n) => {
         const sx = right - 8 - 44 + n * 18;
         if (res.treasures[n]) View.sprite(ctx, name, sx, ry + 4, false, "ui.0");
         else { ctx.globalAlpha = 0.35; rect(ctx, sx - 6, ry - 1, 13, 10, C.lilac); ctx.globalAlpha = 1; text(ctx, "?", sx - 1, ry + 2, { kind: "micro", color: C.white, outline: 0 }); }
@@ -372,13 +473,18 @@ const Ui = (() => {
       text(ctx, GRADES[res.grade], gx, y + 102, { color: C.red, outline: 0, align: 0.5 });
     }
     if (st > 14) {
-      text(ctx, NOTES[res.grade] || "", x + 28, y + 114 + (h > 150 ? 4 : 0), { color: C.blueD, outline: 0, kind: "micro" });
+      text(ctx, info.notes[res.grade], x + 28, y + 114 + (h > 150 ? 4 : 0), { color: C.blueD, outline: 0, kind: "micro" });
       if (res.record) text(ctx, "NOWY REKORD!", x + w - 48, y + 116, { color: C.magenta, outline: 0, align: 0.5, kind: "micro" });
     }
-    if (st > 40 && t % 60 < 42) text(ctx, Input.touchUi ? "DOTKNIJ, ABY ZAGRAĆ ZNOWU" : "SPACJA: JESZCZE RAZ", x + w / 2 + 8, y + h - 17, { align: 0.5, color: C.violetD, outline: 0 });
-    return st > 40;
+    if (t > BUTTONS_AT) {
+      hits = [];
+      const bw = Math.floor((w - 28 - 8 - 6) / 2);
+      const up = Math.max(0, BUTTONS_AT + 6 - t) * 2;
+      buttons.forEach(([id, label], i) => button(ctx, id, label, x + 27 + i * (bw + 6), y + h - 27 + up, bw, 20, Input.touchUi ? i === 1 : i === sel));
+    }
   }
   const STAMP_AT = 24 + 5 * 20 + 14;
+  const BUTTONS_AT = STAMP_AT + 40;
 
   // ======================= KONIEC CZASU ====================================
 
@@ -409,15 +515,19 @@ const Ui = (() => {
   function timeout(ctx, t) {
     const W = Stage.w;
     const H = Stage.h;
-    tvNoise(ctx, Math.min(0.85, t / 50));
+    const star = info.theme === "zima";
+    if (star) {
+      dim(ctx, Math.min(0.72, t / 45));
+      Scenery.drawStar(ctx, Math.round(W / 2), Math.round(H * 0.2), Math.max(0, t - 14));
+    } else tvNoise(ctx, Math.min(0.85, t / 50));
     if (t < 30) return false;
     const w = 236;
     const x = Math.round((W - w) / 2);
-    const y = Math.round(H / 2) - 48;
+    const y = Math.round(H / 2) - (star ? 28 : 48);
     panel(ctx, x, y, w, 92, C.ink2, C.violet);
-    text(ctx, "19:00", W / 2, y + 12, { align: 0.5, color: C.red });
-    text(ctx, "DOBRANOCKA PRZEPADŁA", W / 2, y + 30, { align: 0.5, color: C.yellow });
-    text(ctx, "I JESZCZE SZLABAN NA PODWÓRKO...", W / 2, y + 48, { align: 0.5, color: C.lilacL, kind: "micro", outline: 0 });
+    text(ctx, info.late[0], W / 2, y + 12, { align: 0.5, color: C.red });
+    text(ctx, info.late[1], W / 2, y + 30, { align: 0.5, color: C.yellow });
+    text(ctx, info.late[2], W / 2, y + 48, { align: 0.5, color: C.lilacL, kind: "micro", outline: 0 });
     if (t > 70 && t % 60 < 42) text(ctx, Input.touchUi ? "DOTKNIJ: OD NOWA" : "SPACJA: OD NOWA", W / 2, y + 68, { align: 0.5 });
     return t > 70;
   }
@@ -446,5 +556,5 @@ const Ui = (() => {
     ctx.globalAlpha = 1;
   }
 
-  return { update, bump, hud, controls, title, shout, banner, menu, hit, report, timeout, iris, flash, dim, clockText, STAMP_AT, GRADES };
+  return { use, update, bump, hud, controls, title, select, shout, banner, menu, hit, report, timeout, iris, flash, dim, clockText, STAMP_AT, BUTTONS_AT, GRADES };
 })();

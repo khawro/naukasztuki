@@ -199,6 +199,12 @@ MMMmss`,
 ...WWW......bbb.....
 ...Wr.......www.....
 ............wwrr....`,
+    slide: `
+.......bbbbbb.......
+.....bbbbbBBBBB.....
+...bbbb......BBBB...
+..www..........WWW..
+.wwwwr.........WWWWr`,
     skid: `
 .......bbbbbbb......
 .......BBBbbbbb.....
@@ -223,31 +229,37 @@ MMMmss`,
     run5: { legs: "run5", arm: ["fwd", -1, 0], hx: 1, ty: 1 },
     run6: { legs: "run6", arm: ["mid", -2, 0], hx: 1 },
     jump: { legs: "jump", arm: ["up", 6, -8], arm2: ["back", -6, 0], face: "effort" },
-    fall: { legs: "fall", arm: ["out", 2, -1], arm2: ["back", -7, -1], head: HEAD_FALL },
+    fall: { legs: "fall", arm: ["out", 2, -1], arm2: ["back", -7, -1], head: "fall" },
     skid: { legs: "skid", arm: ["fwd", 0, -1], hx: -1, face: "effort" },
     hurt: { legs: "fall", arm: ["out", 2, -2], arm2: ["back", -7, -2], face: "hurt" },
     throw: { legs: "idle", arm: ["out", 2, 0], face: "effort" },
     throwAir: { legs: "jump", arm: ["out", 2, 0], face: "effort" },
     win1: { legs: "idle", torso: "front", arm: ["up", 6, -7], arm2: ["up", -8, -7], face: "happy" },
     win2: { legs: "idle", torso: "front", arm: ["up", 6, -8], arm2: ["up", -8, -8], face: "happy", hy: -1 },
-    back1: { legs: "idle", torso: "back", head: HEAD_BACK },
-    back2: { legs: "run3", torso: "back", head: HEAD_BACK, hy: 1 },
+    back1: { legs: "idle", torso: "back", head: "back" },
+    back2: { legs: "run3", torso: "back", head: "back", hy: 1 },
   };
 
-  function heroFrame(def) {
+  /**
+   * Klatka zlozona z czesci. `skin` przebiera bohatera: podmienia kolory ubrania
+   * (mapy znakow), tulow i gore glowy - tak powstaje Kuba w zimowej kurtce
+   * i chlopaki od sniezek.
+   */
+  function heroFrame(def, skin = {}) {
     const f = new Bmp(HERO_W, HERO_H);
     const cx = 13;
-    const legs = ascii(LEGS[def.legs]);
+    const { legsMap, armMap, backMap = { m: "M" }, torso = TORSO, top: hat = HEAD_TOP, fall = HEAD_FALL, back = HEAD_BACK, faceMap, lift = 0 } = skin;
+    const legs = ascii(LEGS[def.legs], legsMap);
     const top = HERO_FOOT - legs.h + 1;
     const ty = def.ty || 0;
-    if (def.arm2) f.blit(ascii(ARM[def.arm2[0]], { m: "M" }), cx + def.arm2[1], top - 3 + def.arm2[2] + ty);
-    if (def.arm && def.arm[0] === "up") f.blit(ascii(ARM.up), cx + def.arm[1], top - 3 + def.arm[2] + ty);
+    if (def.arm2) f.blit(ascii(ARM[def.arm2[0]], backMap), cx + def.arm2[1], top - 3 + def.arm2[2] + ty);
+    if (def.arm && def.arm[0] === "up") f.blit(ascii(ARM.up, armMap), cx + def.arm[1], top - 3 + def.arm[2] + ty);
     f.blit(legs, cx - (legs.w >> 1), top);
-    f.blit(ascii(TORSO[def.torso || "side"]), cx - 4, top - 4 + ty);
-    if (def.arm && def.arm[0] !== "up") f.blit(ascii(ARM[def.arm[0]]), cx + def.arm[1], top - 3 + def.arm[2] + ty);
+    f.blit(ascii(torso[def.torso || "side"]), cx - 4, top - 4 + ty);
+    if (def.arm && def.arm[0] !== "up") f.blit(ascii(ARM[def.arm[0]], armMap), cx + def.arm[1], top - 3 + def.arm[2] + ty);
     f.outline(C.ink);
-    const head = def.head ? ascii(def.head) : ascii(HEAD_TOP + FACES[def.face || "normal"]);
-    f.blit(head, cx - 7 + (def.hx || 0), top - 16 + ty + (def.hy || 0));
+    const head = def.head === "fall" ? ascii(fall, faceMap) : def.head === "back" ? ascii(back, faceMap) : ascii(hat + FACES[def.face || "normal"], faceMap);
+    f.blit(head, cx - 7 + (def.hx || 0), top - 16 - lift + ty + (def.hy || 0));
     return f;
   }
 
@@ -417,20 +429,20 @@ ww..........www.`,
 .........wwwww..`,
   };
 
-  function dresFrame({ legs, cap, angry, bob = 0, lean = 0 }) {
+  function dresFrame({ legs, cap, angry, bob = 0, lean = 0, map = null, hat = DRES_CAP, hatY = 0, head = null }) {
     const f = new Bmp(26, 36);
-    const l = ascii(DRES_LEGS[legs]);
+    const l = ascii(DRES_LEGS[legs], map);
     const foot = 33;
     const top = foot - l.h + 1;
     f.blit(l, 13 - (l.w >> 1), top);
-    f.blit(ascii(DRES_TORSO), 6 + lean, top - 7 + bob);
+    f.blit(ascii(DRES_TORSO, map), 6 + lean, top - 7 + bob);
     f.outline(C.ink);
-    f.blit(ascii(angry ? DRES_HEAD_ANGRY : DRES_HEAD), 8 + lean, top - 15 + bob);
-    if (cap) f.blit(ascii(DRES_CAP), 7 + lean, top - 17 + bob);
+    f.blit(ascii(head || (angry ? DRES_HEAD_ANGRY : DRES_HEAD)), 8 + lean, top - 15 + bob);
+    if (cap) f.blit(ascii(hat), 7 + lean, top - 17 + bob + hatY);
     return f;
   }
 
-  function dresDown() {
+  function dresDown(map = null) {
     const f = new Bmp(30, 18);
     const body = `
 ..................bbbb....
@@ -439,7 +451,7 @@ wwwwbbbwwwwwwwbbbbbbbbbbb.
 .wwbbbbbbbbbbbbbyybbbbbbb.
 wwwbbbbbbbbbbbbbyybbbbbb..
 wwwwbbbwwwwwwwbbbbbbbbb...`;
-    f.blit(ascii(body), 0, 10);
+    f.blit(ascii(body, map), 0, 10);
     f.outline(C.ink);
     f.blit(ascii(`
 .00000000.
@@ -772,23 +784,34 @@ wwwwbbbwwwwwwwbbbbbbbbb...`;
   };
 
   const sheet = {};
+  let theme = null; // sprite z motywem trafia tylko do atlasu plansz w tym motywie
+  const only = (name) => { theme = name; };
   const add = (name, bmp, ox = 0, oy = 0) => {
-    sheet[name] = { bmp, ox, oy };
+    sheet[name] = { bmp, ox, oy, theme };
   };
 
-  Object.keys(HERO_FRAMES).forEach((k) => add("hero." + k, heroFrame(HERO_FRAMES[k]), 13, HERO_FOOT + 1));
+  /** Komplet klatek bohatera pod wspolnym przedrostkiem. */
+  function addHero(prefix, skin, frames = HERO_FRAMES) {
+    Object.keys(frames).forEach((k) => add(prefix + k, heroFrame(frames[k], skin), 13, HERO_FOOT + 1));
+  }
+  /** Dres w pelnym zestawie: w czapce i bez, spokojny i wsciekly. */
+  function addDres(prefix, opt = {}) {
+    [["cap", true, false], ["bare", false, false], ["mad", false, true], ["madcap", true, true]].forEach(([n, cap, angry]) => {
+      add(`${prefix}${n}.a`, dresFrame({ legs: "a", cap, angry, ...opt }), 13, 34);
+      add(`${prefix}${n}.b`, dresFrame({ legs: "b", cap, angry, bob: 1, ...opt }), 13, 34);
+      add(`${prefix}${n}.r1`, dresFrame({ legs: "run1", cap, angry, lean: 2, ...opt }), 13, 34);
+      add(`${prefix}${n}.r2`, dresFrame({ legs: "run2", cap, angry, lean: 2, bob: 1, ...opt }), 13, 34);
+    });
+    add(prefix + "down", dresDown(opt.map), 15, 17);
+    add(prefix + "czapka", ascii(opt.hat || DRES_CAP), 6, 4);
+  }
+
+  addHero("hero.");
   Object.keys(PIGEON).forEach((k) => {
     const b = ascii(PIGEON[k]);
     add("pigeon." + k, b, 9, b.h);
   });
-  [["cap", true, false], ["bare", false, false], ["mad", false, true], ["madcap", true, true]].forEach(([n, cap, angry]) => {
-    add(`dres.${n}.a`, dresFrame({ legs: "a", cap, angry }), 13, 34);
-    add(`dres.${n}.b`, dresFrame({ legs: "b", cap, angry, bob: 1 }), 13, 34);
-    add(`dres.${n}.r1`, dresFrame({ legs: "run1", cap, angry, lean: 2 }), 13, 34);
-    add(`dres.${n}.r2`, dresFrame({ legs: "run2", cap, angry, lean: 2, bob: 1 }), 13, 34);
-  });
-  add("dres.down", dresDown(), 15, 17);
-  add("dres.czapka", ascii(DRES_CAP), 6, 4);
+  addDres("dres.");
   add("wasp.a", ascii(WASP.a), 7, 5);
   add("wasp.b", ascii(WASP.b), 7, 5);
   add("granny.look", ascii(GRANNY.look), 9, 16);
@@ -809,5 +832,5 @@ wwwwbbbwwwwwwwbbbbbbbbb...`;
   add("feather", ascii(FEATHER), 2, 2);
   Object.keys(SPARROW).forEach((k) => add("sparrow." + k, ascii(SPARROW[k]), 3, 6));
 
-  return { sheet, add, HERO_FOOT };
+  return { sheet, only, add, addHero, addDres, heroFrame, dresFrame, HERO_FRAMES, PIGEON, HERO_FOOT };
 })();

@@ -16,6 +16,8 @@ const View = (() => {
   const floorH = () => 46 + Math.max(0, Math.min(7, Stage.inset.b - 5));
 
   let lv = null;
+  let theme = "jesien";
+  let bulbs = [];
   const LAYERS = ["back", "front"];
   let layers = null;
   let chunks = null; // warstwa -> numer kawalka -> plotna w roznych krokach zmierzchu
@@ -28,22 +30,39 @@ const View = (() => {
   let runDist = 0;
   let idleT = 0;
 
-  const cam = { x: 0, y: 0, dx: 0, dy: 0, off: 0, look: 0, foot: G, to: null };
+  const cam = { x: 0, y: 0, dx: 0, dy: 0, off: 0, look: 0, foot: G, to: null, tilt: 0 };
+
+  // Te same role, inne kostiumy.
+  const LOOKS = {
+    jesien: { hero: "hero.", dres: "dres.", coin: "cap", crate: "crate", drink: "soda" },
+    zima: { hero: "zima.", dres: "dresZ.", coin: "piernik", crate: "prezent", drink: "barszcz" },
+  };
+  let look = LOOKS.jesien;
+  const winter = () => theme === "zima";
 
   // ======================= PALETY ==========================================
 
-  const AMB = [
-    { mul: [1, 1, 1], mix: [255, 200, 150], k: 0.02 },
-    { mul: [1, 0.91, 0.9], mix: [255, 150, 110], k: 0.06 },
-    { mul: [0.85, 0.75, 0.93], mix: [90, 40, 130], k: 0.08 },
-    { mul: [0.68, 0.62, 0.91], mix: [40, 25, 100], k: 0.12 },
-  ];
+  const AMBIENT = {
+    jesien: [
+      { mul: [1, 1, 1], mix: [255, 200, 150], k: 0.02 },
+      { mul: [1, 0.91, 0.9], mix: [255, 150, 110], k: 0.06 },
+      { mul: [0.85, 0.75, 0.93], mix: [90, 40, 130], k: 0.08 },
+      { mul: [0.68, 0.62, 0.91], mix: [40, 25, 100], k: 0.12 },
+    ],
+    zima: [
+      { mul: [1, 1, 1], mix: [220, 230, 255], k: 0.03 },
+      { mul: [0.98, 0.92, 0.98], mix: [245, 175, 195], k: 0.08 },
+      { mul: [0.8, 0.78, 0.98], mix: [95, 90, 190], k: 0.1 },
+      { mul: [0.6, 0.66, 0.96], mix: [24, 38, 125], k: 0.13 },
+    ],
+  };
 
   const palCache = {};
   /** soft = 0 dla swiata, ok. 0.5 dla postaci, zeby nie ginely w mroku. */
   function paletteFor(step, soft) {
-    const key = step + "|" + soft;
+    const key = theme + step + "|" + soft;
     if (!palCache[key]) {
+      const AMB = AMBIENT[theme];
       const t = (step / STEPS) * 3;
       const i = Math.min(2, Math.floor(t));
       const f = t - i;
@@ -67,7 +86,7 @@ const View = (() => {
       list.push({ key, bmp, ox, oy });
       if (flip) list.push({ key: key + "<", bmp: bmp.flipped(), ox: bmp.w - ox, oy });
     };
-    Object.entries(Sprites.sheet).forEach(([k, s]) => put(k, s.bmp, s.ox, s.oy, true));
+    Object.entries(Sprites.sheet).forEach(([k, s]) => { if (!s.theme || s.theme === theme) put(k, s.bmp, s.ox, s.oy, true); });
     [0, 1].forEach((i) => {
       put("lamp." + i, Props.lamp(i));
       put("barrier." + i, Props.barrier(i));
@@ -84,6 +103,7 @@ const View = (() => {
       if (e.type === "maluch") put("maluch", Props.maluch(e.lit, e.dark));
       if (e.type === "awning") [0, 2, 4, 6, -2].forEach((q) => put(`awning.${e.c1}.${q}`, Props.awning(e.w, e.c1, e.c2, q)));
     });
+    if (winter()) ZimaView.atlas(put, lv);
     // pakowanie na polki, od najwyzszych
     const uniq = [...new Map(list.map((s) => [s.key, s])).values()].sort((a, b) => b.bmp.h - a.bmp.h);
     const W = 512;
@@ -127,6 +147,13 @@ const View = (() => {
     const s = atlas.map[flip ? name + "<" : name] || atlas.map[name];
     if (!s) throw new Error("Brak sprite'a: " + name);
     ctx.drawImage(sheetFor(mode), s.x, s.y, s.w, s.h, Math.round(x) - s.ox, Math.round(y) - s.oy, s.w, s.h);
+  }
+
+  /** Sprite bez pierwszych `from` wierszy - tak odrasta sopel. */
+  function part(ctx, name, x, y, from) {
+    const s = atlas.map[name];
+    const h = s.h - from;
+    if (h > 0) ctx.drawImage(sheetFor(actorMode), s.x, s.y + from, s.w, h, Math.round(x) - s.ox, Math.round(y) - s.oy, s.w, h);
   }
 
   // ======================= PLANSZA W KAWALKACH =============================
@@ -249,13 +276,32 @@ const View = (() => {
   // ======================= START ===========================================
 
   function init(level) {
+    release();
     lv = level;
+    theme = lv.info.theme;
+    look = LOOKS[theme];
+    Scenery.init(theme);
     layers = Level.paintAll(lv);
+    bulbs = layers.lights;
     chunks = { back: [], front: [] };
+    shown = -1;
+    coming = -1;
+    jobs = [];
+    atOnce = true;
     buildAtlas();
     ["ui.0", "flash"].forEach(sheetFor);
-    glow = buildGlow();
+    if (!glow) glow = buildGlow();
     reset();
+  }
+
+  /** Telefon ma malo pamieci na plotna, wiec poprzednia plansza oddaje swoje. */
+  function release() {
+    if (!chunks) return;
+    const drop = (cv) => { cv.width = 0; cv.height = 0; };
+    LAYERS.forEach((name) => chunks[name].forEach((list) => list && list.forEach((c) => drop(c.cv))));
+    Object.values(atlas.cv).forEach(drop);
+    chunks = null;
+    atlas = null;
   }
 
   function reset() {
@@ -263,6 +309,9 @@ const View = (() => {
     lamps = lv.lamps.map((l) => ({ ...l, on: 0 }));
     runDist = 0;
     idleT = 0;
+    cam.tilt = 0;
+    ZimaView.reset();
+    Scenery.star(null);
   }
 
   // ======================= KAMERA ==========================================
@@ -292,7 +341,8 @@ const View = (() => {
   const clampX = (x) => Math.max(8, Math.min(maxX(), x));
 
   function targetY(p) {
-    const base = Math.min(streetY(), cam.foot - Math.round(Stage.h * 0.67));
+    // na sankach patrzymy w dol stoku, wiec Kuba jedzie wyzej na ekranie
+    const base = Math.min(streetY(), cam.foot - Math.round(Stage.h * (0.67 - 0.2 * cam.tilt)));
     const top = p.y - Stage.h * 0.24;          // wysoki skok ciagnie kamere w gore
     const bottom = p.y + p.h - Stage.h * 0.78; // a spadanie w dol
     return Math.min(streetY(), Math.max(bottom, Math.min(base, top)));
@@ -309,6 +359,7 @@ const View = (() => {
       const tx = clampX(p.x + 5 + cam.look - Stage.w * 0.46);
       cam.x += (tx - cam.x) * 0.16;
       if (p.ground) cam.foot = p.y + p.h;
+      cam.tilt += ((p.ride ? 1 : 0) - cam.tilt) * 0.05;
       const ty = targetY(p);
       const gap = ty - cam.y;
       const falling = p.vy > 3 && gap > 0;
@@ -355,9 +406,10 @@ const View = (() => {
     });
     lamps.forEach((l, i) => {
       if (l.on) l.on++;
-      else if (time > 1.28 + (i % 3) * 0.12) l.on = 1;
+      else if (time > (winter() ? 0.95 : 1.28) + (i % 3) * 0.12) l.on = 1;
     });
-    if (frame % 46 === 0) Fx.leaf(cam.dx + Math.random() * (Stage.w + 80), cam.dy - 6, -0.35 - Math.random() * 0.4);
+    if (winter()) ZimaView.update(w);
+    else if (frame % 46 === 0) Fx.leaf(cam.dx + Math.random() * (Stage.w + 80), cam.dy - 6, -0.35 - Math.random() * 0.4);
   }
 
   // ======================= RYSOWANIE =======================================
@@ -370,6 +422,7 @@ const View = (() => {
     const cx = cam.dx + sh.x;
     const cy = cam.dy + sh.y;
     Scenery.draw(ctx, W, H, cam.dx, streetY() - cam.dy, H - floorH(), frame, time);
+    if (winter()) ZimaView.snowfall(ctx, false);
     drawLayer(ctx, "back", cx, cy);
 
     const seen = (x, m = 90) => x > cx - m && x < cx + W + m;
@@ -377,31 +430,38 @@ const View = (() => {
     sparrows.forEach((s) => { if (seen(s.x, 20) && s.y > cy - 20) sprite(ctx, s.fly ? "sparrow.fly" + (1 + ((s.t >> 2) % 2)) : s.t % 60 < 14 ? "sparrow.peck" : "sparrow.sit", s.x - cx, s.y - cy, s.dir < 0); });
     w.plats.forEach((p) => { if (seen(p.x, 120)) drawPlat(ctx, p, cx, cy); });
     w.ents.forEach((e) => { if (seen(e.x, 130)) drawFixture(ctx, w, e, cx, cy); });
-    w.crates.forEach((c) => { if (!c.broken && seen(c.x)) sprite(ctx, "crate", c.x - cx, c.y - cy, false, worldMode); });
+    w.crates.forEach((c) => { if (!c.broken && seen(c.x)) sprite(ctx, look.crate, c.x - cx, c.y - cy, false, worldMode); });
     const hint = opt.hints && hintAt(w);
     if (hint) drawHint(ctx, hint, cx, cy);
     w.caps.forEach((c) => { if (!c.got && seen(c.x, 10)) sprite(ctx, capFrame(c.x), c.x - cx, c.y - cy + (Math.floor(frame / 16 + c.x / 24) % 2)); });
     w.items.forEach((it) => {
       if (it.t > 400 && it.t % 8 < 4) return;
       if (it.type === "cap") sprite(ctx, capFrame(it.t * 3), it.x - cx, it.y - 5 - cy);
-      else sprite(ctx, "soda", it.x - cx, it.y - cy + (it.vy === 0 ? Math.round(Math.sin(frame * 0.1)) - 1 : 0));
+      else sprite(ctx, look.drink, it.x - cx, it.y - cy + (it.vy === 0 ? Math.round(Math.sin(frame * 0.1)) - 1 : 0));
     });
     w.ents.forEach((e) => { if (seen(e.x)) drawActor(ctx, w, e, cx, cy); });
     if (opt.overlay) opt.overlay(ctx, cx, cy);
     if (!opt.hideHero) drawHero(ctx, w, cx, cy, opt.pose);
+    if (winter()) {
+      w.balls.forEach((b) => ZimaView.ball(ctx, b, cx, cy));
+      w.ents.forEach((e) => { if (e.type === "para" && seen(e.x)) ZimaView.steam(ctx, e, Math.round(e.x) - cx, e.y - cy, true); });
+      ZimaView.water(ctx, lv, cx, cy);
+    }
     w.pots.forEach((q) => {
       sprite(ctx, "pot", q.x - cx, q.y - cy);
       if (q.vy > 1.5) { ctx.fillStyle = "rgba(255,248,236,.5)"; ctx.fillRect(Math.round(q.x - cx - 4), Math.round(q.y - cy - 16), 1, 7); ctx.fillRect(Math.round(q.x - cx + 3), Math.round(q.y - cy - 19), 1, 9); }
     });
     Fx.draw(ctx, cx, cy);
     drawLayer(ctx, "front", cx, cy);
+    if (bulbs.length) ZimaView.lights(ctx, bulbs, cx, cy);
     lights(ctx, w, cx, cy);
+    if (winter()) ZimaView.snowfall(ctx, true);
     Fx.drawText(ctx, cx, cy, W, Stage.inset);
   }
 
   const lampLit = (l) => l.on > 34 || (l.on > 0 && [1, 0, 0, 1, 0, 1, 1, 0][(l.on >> 2) % 8] === 1);
-  const CAP_SEQ = ["cap.a", "cap.a", "cap.a", "cap.b", "cap.c", "cap.d", "cap.d", "cap.c", "cap.b"];
-  const capFrame = (seed) => CAP_SEQ[Math.floor(frame / 6 + seed / 40) % CAP_SEQ.length];
+  const COIN_SEQ = ["a", "a", "a", "b", "c", "d", "d", "c", "b"];
+  const capFrame = (seed) => look.coin + "." + COIN_SEQ[Math.floor(frame / 6 + seed / 40) % COIN_SEQ.length];
 
   function lights(ctx, w, cx, cy) {
     ctx.globalCompositeOperation = "lighter";
@@ -424,7 +484,8 @@ const View = (() => {
     const x = Math.round(p.x) - cx;
     const y = Math.round(p.y) - cy;
     const pal = paletteFor(shown, 0);
-    if (p.kind === "slab") {
+    if (p.kind === "kra") ZimaView.plat(ctx, p, x, y);
+    else if (p.kind === "slab") {
       // zawiesia i lina zurawia
       const mid = x + (p.w >> 1);
       ctx.fillStyle = Gfx.css(pal, C.ink);
@@ -490,6 +551,9 @@ const View = (() => {
         sprite(ctx, e.on ? "booth.1" : "booth.0", x - 12 + ring, y - 48, false, worldMode);
         break;
       }
+      case "para":
+        ZimaView.steam(ctx, e, x, y, false);
+        break;
       default:
     }
   }
@@ -504,7 +568,9 @@ const View = (() => {
         } else sprite(ctx, e.state === "peck" ? ((e.t >> 3) % 2 ? "pigeon.peck" : "pigeon.walk1") : (e.t >> 3) % 2 ? "pigeon.walk1" : "pigeon.walk2", x, y, e.dir < 0);
         break;
       case "wasp":
-        if (e.alive || e.gone < 60) sprite(ctx, e.alive && frame % 4 < 2 ? "wasp.a" : "wasp.b", x, y, e.dir < 0);
+        if (e.skin) {
+          if (e.alive || e.gone < 60) sprite(ctx, `${e.skin}.${e.alive ? (frame % 16 < 8 ? "a" : "b") : "hit"}`, x, y, e.dir < 0);
+        } else if (e.alive || e.gone < 60) sprite(ctx, e.alive && frame % 4 < 2 ? "wasp.a" : "wasp.b", x, y, e.dir < 0);
         break;
       case "dres":
         drawDres(ctx, e, x, y);
@@ -520,7 +586,7 @@ const View = (() => {
         if (!e.away) sprite(ctx, (frame >> 3) % 2 ? "mum.a" : "mum.b", x, y);
         break;
       case "jamnik":
-        sprite(ctx, (frame >> (e.happy ? 2 : 4)) % 2 ? "jamnik.a" : "jamnik.b", x, y, w.player.x < e.x);
+        sprite(ctx, (e.skin || "jamnik") + ((frame >> (e.happy ? 2 : 4)) % 2 ? ".a" : ".b"), x, y, w.player.x < e.x);
         break;
       case "treasure":
         if (!e.alive) break;
@@ -537,6 +603,7 @@ const View = (() => {
         }
         break;
       default:
+        if (winter()) ZimaView.actor(ctx, w, e, x, y);
     }
   }
 
@@ -558,13 +625,13 @@ const View = (() => {
     const flip = e.dir < 0;
     if (e.state === "down") {
       if (e.gone > 150 || (e.gone > 100 && e.gone % 8 < 4)) return;
-      sprite(ctx, "dres.down", x, y, flip);
+      sprite(ctx, look.dres + "down", x, y, flip);
       stars(ctx, x + (flip ? -9 : 9), y - 18);
       return;
     }
     const hat = e.hp > 1;
-    const calm = hat ? "dres.cap." : "dres.bare.";
-    const mad = hat ? "dres.madcap." : "dres.mad.";
+    const calm = look.dres + (hat ? "cap." : "bare.");
+    const mad = look.dres + (hat ? "madcap." : "mad.");
     if (e.state === "stun") {
       sprite(ctx, calm + "a", x, y, flip, e.t < 5 ? "flash" : actorMode);
       if (e.t > 5) stars(ctx, x, y - 32);
@@ -582,6 +649,7 @@ const View = (() => {
     if (p.yo && p.yo.t < 18) return p.ground ? "throw" : "throwAir";
     if (!p.ground) return p.vy < 0.6 ? "jump" : "fall";
     if (p.skid > 0) return "skid";
+    if (winter() && ZimaView.pose()) return ZimaView.pose();
     if (Math.abs(p.vx) > 0.25) return "run" + (1 + (Math.floor(runDist / 7.5) % 6));
     if (p.landT < 6) return "idle2";
     if (idleT % 170 > 160) return "blink";
@@ -593,7 +661,12 @@ const View = (() => {
     if (w.state === "play" && p.inv > 0 && (p.inv >> 2) % 2 && !pose) return;
     const at = playerPx(p);
     const x = at.x - cx;
-    const y = at.y - cy;
+    let y = at.y - cy;
+    if (w.state === "dead" && w.how === "woda") {
+      // wpadl do stawu: wystaje do pasa i szczeka zebami
+      y = G + 22 - Math.min(9, w.stateT) + Math.round(Math.sin(frame * 0.12)) - cy;
+      pose = "brr";
+    }
     if (p.yo) {
       // sznurek jojo ma lekki zwis
       const hx = x + p.yo.dir * 9;
@@ -608,7 +681,10 @@ const View = (() => {
       }
       sprite(ctx, "yoyo", yx, yy, frame % 6 < 3, "ui.0");
     }
-    sprite(ctx, "hero." + (pose || heroPose(w)), x, y, p.face < 0, w.state === "play" && p.hurt > 14 ? "flash" : actorMode);
+    const mode = w.state === "play" && (p.hurt > 14 || (p.ride && p.inv > 96)) ? "flash" : actorMode;
+    if (winter()) ZimaView.carp(ctx, w, x, y, pose);
+    if (p.ride) ZimaView.sled(ctx, p, x, y, mode);
+    else sprite(ctx, look.hero + (pose || heroPose(w)), x, y, p.face < 0, mode);
   }
 
   /** Podpowiedz obowiazujaca w tym miejscu planszy (albo nic). */
@@ -620,14 +696,24 @@ const View = (() => {
 
   function drawHint(ctx, h, cx, cy) {
     const x = (h.x0 + h.x1) / 2 - cx;
-    const y = h.y - cy + Math.round(Math.sin(frame * 0.08) * 1.5);
+    // gdy kamera zjezdza w dol, napis zostaje pod zegarem
+    const y = Math.max(32, h.y - cy) + Math.round(Math.sin(frame * 0.08) * 1.5);
     Font.draw(ctx, h.text, x, y, { align: 0.5, color: C.yellow });
     const key = Input.touchUi ? { move: "▶" }[h.btn] : { move: "◀ ▶", jump: "SPACJA", yo: "X" }[h.btn];
     if (key) Font.draw(ctx, key, x, y + 12, { align: 0.5 });
   }
 
+  ZimaView.init({
+    sprite, part, stars, cam,
+    css: (c) => Gfx.css(paletteFor(shown, 0), c),
+    get frame() { return frame; },
+    get time() { return time; },
+    get world() { return worldMode; },
+  });
+
   return {
     init, reset, snap, update, draw, sprite, cam, streetY, playerPx, hintAt,
+    get look() { return look; },
     get time() { return time; },
     set time(v) { time = v; },
     get frame() { return frame; },

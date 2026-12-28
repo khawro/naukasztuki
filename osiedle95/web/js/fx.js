@@ -38,6 +38,11 @@ const Fx = (() => {
     }
   }
 
+  /** Oddech na mrozie. */
+  function breath(x, y, dir) {
+    for (let i = 0; i < 4; i++) add({ x: x + dir * i * 1.5, y: y - rnd(0, 2), vx: dir * rnd(0.15, 0.45), vy: -rnd(0.04, 0.14), drag: 0.97, life: rnd(26, 44), size: pick([2, 3]), c: pick([C.white, C.snowB]), kind: "puff" });
+  }
+
   function burst(x, y, n, colors, speed = 2.2, opt = {}) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rnd(-0.25, 0.25);
@@ -77,8 +82,13 @@ const Fx = (() => {
     for (let i = 0; i < n; i++) add({ x: x + rnd(-10, 10), y: y + rnd(-6, 6), vx: rnd(-2.6, 2.6), vy: rnd(-4, -1), g: 0.07, drag: 0.98, life: rnd(60, 120), kind: "chip", c: pick([C.yellow, C.pink, C.teal, C.blue, C.red, C.lime]), size: pick([2, 3]), spin: rnd(0, 8) });
   }
 
-  function drops(x, y) {
-    for (let i = 0; i < 10; i++) add({ x: x + rnd(-3, 3), y, vx: rnd(-1.3, 1.3), vy: rnd(-2.4, -0.8), g: 0.14, life: rnd(18, 30), c: pick([C.orange, C.yellow, C.white]), size: pick([1, 2, 2]) });
+  function drops(x, y, colors = [C.orange, C.yellow, C.white]) {
+    for (let i = 0; i < 10; i++) add({ x: x + rnd(-3, 3), y, vx: rnd(-1.3, 1.3), vy: rnd(-2.4, -0.8), g: 0.14, life: rnd(18, 30), c: pick(colors), size: pick([1, 2, 2]) });
+  }
+
+  /** Kawalki, ktore lataja i spadaja: lod, snieg, deski. */
+  function chunks(x, y, n, colors, speed = 2.2) {
+    for (let i = 0; i < n; i++) add({ x: x + rnd(-5, 5), y: y + rnd(-6, 3), vx: rnd(-speed, speed), vy: rnd(-speed * 1.5, -0.4), g: 0.2, life: rnd(22, 42), kind: "chip", c: pick(colors), size: pick([2, 3, 4]), spin: rnd(0, 8) });
   }
 
   function leaf(x, y, wind) {
@@ -250,5 +260,5 @@ const Fx = (() => {
     b.lines.forEach((l, i) => Font.draw(ctx, l, x + 6 + jig + Math.round((tw - Font.width(l, kind)) / 2), y + (big ? 6 : 4) + i * lh, { color: b.color || C.ink, outline: 0, kind }));
   }
 
-  return { reset, update, draw, drawText, dust, burst, splinters, shards, feathers, spark, ring, hitStar, confetti, drops, leaf, sweat, pop, say, hush, shake, offset, get shaking() { return shakeT > 0; } };
+  return { reset, update, draw, drawText, dust, breath, chunks, burst, splinters, shards, feathers, spark, ring, hitStar, confetti, drops, leaf, sweat, pop, say, hush, shake, offset, get shaking() { return shakeT > 0; } };
 })();
